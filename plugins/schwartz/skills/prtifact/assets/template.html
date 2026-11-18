@@ -160,20 +160,25 @@ div.screens[data-show="before"] .shot:not(.solo) .pane:nth-child(2), div.screens
 /* a picture shown alone is as large as fits the screen, so the whole window is visible without scrolling */
 div.screens .shot.solo .frame, div.screens[data-show="before"] .frame, div.screens[data-show="now"] .frame { display: inline-block; max-width: 100%; vertical-align: top; }
 div.screens .shot.solo .pane img, div.screens[data-show="before"] .pane img, div.screens[data-show="now"] .pane img { width: auto; max-width: 100%; max-height: max(320px, calc(100vh - 332px)); }
-figure.scr.big div.screens .shot.solo .pane img, figure.scr.big div.screens[data-show="before"] .pane img, figure.scr.big div.screens[data-show="now"] .pane img { max-height: calc(100vh - 120px); }
+section.change.full div.screens .shot.solo .pane img, section.change.full div.screens[data-show="before"] .pane img, section.change.full div.screens[data-show="now"] .pane img { max-height: calc(100vh - 216px); }
 .prtifact-all div.screens .pane img { max-height: none !important; }
 /* a ring in the pen color around the one thing to look at, placed in percent of the picture */
 div.screens .ring { position: absolute; border: 3px solid var(--pen); border-radius: 8px; pointer-events: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
 div.screens .ring.red { border-color: var(--pen-red); } div.screens .ring.green { border-color: var(--pen-green); }
-figure.scr.big { position: fixed; inset: 0; z-index: 20; background: var(--paper); overflow: auto; border: 0; padding-block: max(10px, env(safe-area-inset-top, 0px)) 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.bigdo { display: none; }
-figure.scr.big .bigdo { display: block; font-family: var(--hand); font-size: 22px; margin: 2px 0 0; max-width: none; }
+/* Full screen: the whole entry (sentence, controls, board) fills the window; Esc comes back */
+.bar button.full { background: none; border: 1.5px solid var(--ink); border-radius: 2px; padding: 4px 11px; font-family: var(--mono); font-size: 12.5px; cursor: pointer; }
+.bar button.full[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+section.change.full { position: fixed; inset: 0; z-index: 30; background: var(--paper); overflow: auto; max-width: none; padding-block: max(12px, env(safe-area-inset-top, 0px)) 12px; padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
+section.change.full .line { font-size: 22px; margin-bottom: 8px; max-width: none; }
+section.change.full .boards { max-width: none; }
+section.change.full .doing { font-size: 20px; margin-bottom: 4px; }
 
-/* the list on the left: links that act on the reviewer's own machine */
-nav.side a.local { display: flex; align-items: center; gap: 10px; border: 1.5px solid transparent; border-radius: 3px; padding: 7px 8px; font-size: 15px; line-height: 1.25; color: var(--ink); text-decoration: none; }
-nav.side a.local:hover { border-color: var(--hair); }
-nav.side a.local .n { border-style: dashed; }
-.shell.folded nav.side a.local { justify-content: center; padding-inline: 0; }
+/* Environments: the links that act on the reviewer's own machine, each with what it does */
+.envdo { display: grid; gap: 10px; max-width: 86ch; margin-top: 18px; }
+.envdo div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: center; font-size: 15px; }
+a.envact { display: block; text-align: center; border: 1.5px solid var(--ink); border-radius: 2px; padding: 8px 12px; font-family: var(--mono); font-size: 13px; color: var(--ink); text-decoration: none; }
+a.envact:hover { background: var(--ink); color: var(--paper); }
+#env table.chart { max-width: 86ch; }
 /* the overview: what the description says, short */
 #about dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0 0 14px; max-width: 92ch; font-size: 15.5px; }
 #about dt { font-family: var(--hand); font-size: 21px; line-height: 1.25; }
@@ -190,7 +195,8 @@ nav.side a.local .n { border-style: dashed; }
   .shell, .shell.folded { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   nav.side { flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 2px solid var(--ink); padding: 8px max(16px, env(safe-area-inset-left, 0px)); gap: 6px; }
   nav.side .group { display: none; }
-  nav.side button, nav.side a.local { width: auto; white-space: nowrap; flex: none; }
+  nav.side button { width: auto; white-space: nowrap; flex: none; }
+  .envdo div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .shell.folded nav.side .name { display: none; }
   main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   table.chart { font-size: 18px; } table.chart th { font-size: 20px; } table.chart td, table.chart th { padding-inline: 8px; }
@@ -329,11 +335,17 @@ nav.side a.local .n { border-style: dashed; }
   if (!changeSections.length) { return; }
   var otherSections = all('section', page).filter(function (s) { return !s.classList.contains('change') && s.querySelector('h2') && !s.querySelector('section.change'); });
   var about = otherSections.filter(function (s) { return s.id === 'about'; })[0] || null;
-  otherSections = otherSections.filter(function (s) { return s !== about; });
+  var envSection = otherSections.filter(function (s) { return s.id === 'env'; })[0] || null;
+  otherSections = otherSections.filter(function (s) { return s !== about && s !== envSection; });
   var shell = el('div', 'shell'), side = el('nav', 'side'), main = el('main');
   side.setAttribute('aria-label', 'The parts of this change');
   shell.appendChild(side); shell.appendChild(main); page.appendChild(shell);
-  (about ? [about] : []).concat(changeSections, otherSections).forEach(function (s) { main.appendChild(s); });
+  var controlAt = (header.getAttribute('data-control') || '').replace(/\/$/, '');
+  if (controlAt && !envSection) {
+    envSection = el('section'); envSection.id = 'env'; envSection.setAttribute('data-name', 'Environments');
+    envSection.appendChild(el('h2', '', 'Environments')); page.appendChild(envSection);
+  }
+  (about ? [about] : []).concat(changeSections, otherSections, envSection ? [envSection] : []).forEach(function (s) { main.appendChild(s); });
   all('section', page).forEach(function (s) { if (s.parentNode === page) { s.remove(); } });
   var fold = el('button', 'fold', '≡'); fold.type = 'button'; fold.setAttribute('aria-label', 'Show or hide the list of changes');
   header.insertBefore(fold, header.firstChild);
@@ -341,7 +353,7 @@ nav.side a.local .n { border-style: dashed; }
   all('a', header).forEach(function (a) { a.title = a.textContent; a.setAttribute('aria-label', a.textContent); a.textContent = '↗'; a.className = 'out'; a.target = '_blank'; a.rel = 'noopener'; });
 
   // Take control: links to the little server on the reviewer's own machine (scripts/control.mjs)
-  var control = (header.getAttribute('data-control') || '').replace(/\/$/, ''), key = header.getAttribute('data-key') || '';
+  var control = controlAt, key = header.getAttribute('data-key') || '';
   function takeUrl(sideName, to) { return control + '/take?side=' + sideName + (to ? '&to=' + encodeURIComponent(to) : '') + (key ? '&k=' + encodeURIComponent(key) : ''); }
 
   var current = 0, timer = null, built = [];
@@ -375,11 +387,19 @@ nav.side a.local .n { border-style: dashed; }
       var figure = el('figure', 'b' + (screens ? ' scr' : '')), caption = el('figcaption');
       node.parentNode.insertBefore(figure, node); figure.appendChild(caption); figure.appendChild(node);
       all('.k', node).forEach(function (n) { if (!n.classList.contains('dash')) { n.setAttribute('pathLength', '1'); } });
-      var board = { view: node.getAttribute('data-view'), node: node, screens: screens, figure: figure, steps: steps, takes: [], bigdo: null };
+      var board = { view: node.getAttribute('data-view'), node: node, screens: screens, figure: figure, steps: steps, takes: [], mode: 'both', names: labels };
       if (!screens) { caption.textContent = board.view === 'before' ? labels[0] : labels[1]; return board; }
 
       // screens: each side is the whole window; a tag over each picture says which side it is
       var names = (node.getAttribute('data-labels') || labels.join('|')).split('|');
+      board.names = names;
+      // the pictures in the order they are shown: every step once, or, one after the other, Before's steps and then Now's
+      board.order = function () {
+        var shots = all('.shot', node);
+        if (board.mode !== 'seq') { return shots.map(function (s) { return { shot: s, side: board.mode }; }); }
+        return shots.filter(function (s) { return !s.classList.contains('solo'); }).map(function (s) { return { shot: s, side: 'before' }; })
+          .concat(shots.map(function (s) { return { shot: s, side: 'now' }; }));
+      };
       caption.appendChild(el('span', 'where', node.getAttribute('data-caption') || 'On screen'));
       all('.shot', node).forEach(function (shot) {
         var panes = all('.pane', shot);
@@ -391,13 +411,16 @@ nav.side a.local .n { border-style: dashed; }
           pane.appendChild(tag); pane.appendChild(frame);
         });
       });
-      // one side at a time at full width, so the two can be flipped in the same spot
-      var view = el('div', 'seg'); view.setAttribute('aria-label', 'Which side to show');
-      [['both', 'Side by side'], ['before', names[0]], ['now', names[1]]].forEach(function (pair) {
+      // side by side; one after the other (all of Before, then all of Now, each at full width); or one side alone
+      var view = el('div', 'seg'); view.setAttribute('aria-label', 'How to show the two sides');
+      [['both', 'Side by side'], ['seq', 'One after the other'], ['before', names[0]], ['now', names[1]]].forEach(function (pair) {
         var b = el('button', '', pair[1]); b.type = 'button'; b.setAttribute('aria-pressed', pair[0] === 'both' ? 'true' : 'false');
         b.addEventListener('click', function () {
-          node.setAttribute('data-show', pair[0]);
+          var replay = board.mode === 'seq' || pair[0] === 'seq';
+          board.mode = pair[0];
           all('button', view).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          stopPlay();
+          if (replay) { restart(); } else { paint(false); }
         });
         view.appendChild(b);
       });
@@ -409,19 +432,7 @@ nav.side a.local .n { border-style: dashed; }
           a.setAttribute('data-side', pair[0]); caption.appendChild(a); board.takes.push(a);
         });
       }
-      var big = el('button', 'bigger', 'Bigger'); big.type = 'button'; big.setAttribute('aria-pressed', 'false');
-      big.title = 'Fill the window with the screens (Esc to come back)';
-      big.addEventListener('click', function () {
-        var on = !figure.classList.contains('big'); figure.classList.toggle('big', on);
-        big.setAttribute('aria-pressed', on ? 'true' : 'false'); big.textContent = on ? 'Smaller' : 'Bigger';
-      });
-      caption.appendChild(big);
-      board.bigdo = el('p', 'bigdo'); figure.insertBefore(board.bigdo, node);
       node.addEventListener('click', function () { if (!next.disabled) { next.click(); } });
-      document.addEventListener('keydown', function (e) {
-        if (!figure.classList.contains('big')) { return; }
-        if (e.key === 'Escape') { big.click(); } else if (e.key === 'ArrowRight' && !next.disabled) { next.click(); } else if (e.key === 'ArrowLeft' && !back.disabled) { back.click(); }
-      });
       return board;
     });
     var onlyScreens = boards.length > 0 && boards.every(function (b) { return b.screens; });
@@ -441,6 +452,27 @@ nav.side a.local .n { border-style: dashed; }
     var scrub = el('input', 'scrub'); scrub.type = 'range'; scrub.step = '1'; scrub.setAttribute('aria-label', 'Scrub through the steps');
     var doing = el('p', 'doing'); doing.setAttribute('aria-live', 'polite');
     bar.appendChild(stepper); bar.appendChild(scrub); bar.appendChild(count); bar.appendChild(seg);
+    // Full screen: this entry fills the window (the real full screen where the browser allows it); arrows step, Esc comes back
+    var fullButton = el('button', 'full', 'Full screen'), native = false; fullButton.type = 'button'; fullButton.setAttribute('aria-pressed', 'false');
+    fullButton.title = 'Fill the screen with this entry (arrow keys step, Esc comes back)';
+    function setFull(on) {
+      section.classList.toggle('full', on);
+      fullButton.setAttribute('aria-pressed', on ? 'true' : 'false'); fullButton.textContent = on ? 'Exit full screen' : 'Full screen';
+      try {
+        if (on && section.requestFullscreen) { var asked = section.requestFullscreen(); if (asked && asked.catch) { asked.catch(function () { /* the window-filling view is enough */ }); } }
+        else if (!on && document.fullscreenElement && document.exitFullscreen) { document.exitFullscreen(); }
+      } catch (error) { /* the window-filling view is enough */ }
+    }
+    fullButton.addEventListener('click', function () { setFull(!section.classList.contains('full')); });
+    document.addEventListener('fullscreenchange', function () {
+      if (document.fullscreenElement === section) { native = true; }
+      else if (native) { native = false; if (section.classList.contains('full')) { setFull(false); } }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (section.hidden || !section.classList.contains('full')) { return; }
+      if (e.key === 'Escape') { setFull(false); } else if (e.key === 'ArrowRight' && !next.disabled) { next.click(); } else if (e.key === 'ArrowLeft' && !back.disabled) { back.click(); }
+    });
+    bar.appendChild(fullButton);
     if (section.getAttribute('data-href')) {
       var out = el('a', 'out', '↗'); out.href = section.getAttribute('data-href'); out.target = '_blank'; out.rel = 'noopener';
       out.title = 'Open this change'; out.setAttribute('aria-label', 'Open this change'); bar.appendChild(out);
@@ -454,7 +486,7 @@ nav.side a.local .n { border-style: dashed; }
 
     // a screens entry opens on the page as found; a drawing opens on a blank board
     var floor = onlyScreens ? 1 : 0, step = floor;
-    function total() { return boards.reduce(function (sum, b) { return sum + b.steps; }, 0); }
+    function total() { return boards.reduce(function (sum, b) { if (b.screens) { b.steps = b.order().length; } return sum + b.steps; }, 0); }
     function paint(animate) {
       markSpeed();
       var of = total(), offset = 0, active = 0, end = 0, said = '';
@@ -462,19 +494,21 @@ nav.side a.local .n { border-style: dashed; }
       boards.forEach(function (b, i) { if (step > end) { active = i; } end += b.steps; });
       boards.forEach(function (b, i) {
         var local = step - offset, want = Math.max(0, Math.min(b.steps, local));
+        var at = b.screens ? b.order()[want - 1] || null : null;
         all('[data-step]', b.node).forEach(function (n) {
           // a screen shows only its own step; a drawing keeps every step so far
-          var wasOff = n.classList.contains('off'), off = b.screens ? +n.getAttribute('data-step') !== want : +n.getAttribute('data-step') > local;
+          var wasOff = n.classList.contains('off'), off = b.screens ? !at || n !== at.shot : +n.getAttribute('data-step') > local;
           n.classList.toggle('off', off);
           n.classList.toggle('fresh', Boolean(animate) && wasOff && !off);
         });
         b.figure.classList.toggle('waiting', !b.screens && local < 1 && i > 0);
         b.figure.classList.toggle('past', i < active);
         if (b.screens) {
-          var shot = b.node.querySelector('.shot[data-step="' + want + '"]');
+          var shot = at ? at.shot : null;
+          b.node.setAttribute('data-show', at ? at.side : 'both');
           var does = shot ? shot.getAttribute('data-do') || '' : '';
+          if (does && b.mode === 'seq') { does = (at.side === 'before' ? b.names[0] : b.names[1]) + ': ' + does; }
           if (i === active) { said = does; }
-          b.bigdo.textContent = does ? want + '. ' + does : '';
           var to = (shot && shot.getAttribute('data-open')) || b.node.getAttribute('data-open') || '';
           b.takes.forEach(function (a) { a.href = takeUrl(a.getAttribute('data-side'), to); });
         }
@@ -517,17 +551,25 @@ nav.side a.local .n { border-style: dashed; }
     built.push({ section: section, nav: nav, paint: function () {}, playButton: null, name: section.id || 'part-' + (index + 1) });
   });
 
-  // on the reviewer's own machine: switch the running stack, merge, put it back
-  if (control) {
-    side.appendChild(el('div', 'group', 'On your machine'));
-    var home = header.getAttribute('data-home') || '';
-    var links = [['Run Before', takeUrl('before', home), 'B'], ['Run Now', takeUrl('now', home), 'N']];
-    if (header.hasAttribute('data-merge')) { links.push(['Merge', control + '/merge' + (key ? '?k=' + encodeURIComponent(key) : ''), 'M']); }
-    links.push(['Put it back', control + '/restore' + (key ? '?k=' + encodeURIComponent(key) : ''), '↩']);
-    links.forEach(function (item) {
-      var a = el('a', 'local'); a.href = item[1]; a.target = '_blank'; a.rel = 'noopener'; a.title = item[0];
-      a.appendChild(el('span', 'n', item[2])); a.appendChild(el('span', 'name', item[0] + ' ↗')); side.appendChild(a);
-    });
+  // Environments: the reviewer's own running stack. Switch it to either side, merge, put it back.
+  if (envSection) {
+    side.appendChild(el('div', 'group', 'Your machine'));
+    var envNav = navButton(envSection.getAttribute('data-name') || 'Environments', '⇄'), envIndex = built.length;
+    envNav.addEventListener('click', function () { stopPlay(); show(envIndex); });
+    built.push({ section: envSection, nav: envNav, paint: function () {}, playButton: null, name: 'env' });
+    if (control) {
+      var home = header.getAttribute('data-home') || '', keyed = key ? '?k=' + encodeURIComponent(key) : '';
+      var acts = [['Run Before', takeUrl('before', home), 'Puts your running stack on Before: undoes the change\'s migrations, checks out the base commits, and opens the app.'],
+        ['Run Now', takeUrl('now', home), 'Puts your running stack on Now: checks out the change, runs its migrations, and opens the app.']];
+      if (header.hasAttribute('data-merge')) { acts.push(['Merge', control + '/merge' + keyed, 'Opens a page that shows the merge requests as they are right now, with one button that merges them in order and then opens the requests into main. Nothing here merges into main.']); }
+      acts.push(['Put it back', control + '/restore' + keyed, 'Undoes the change\'s migrations and returns every checkout to the branch it was on before any of this.']);
+      var list = el('div', 'envdo');
+      acts.forEach(function (item) {
+        var row = el('div'), a = el('a', 'envact', item[0] + ' ↗'); a.href = item[1]; a.target = '_blank'; a.rel = 'noopener';
+        row.appendChild(a); row.appendChild(el('span', '', item[2])); list.appendChild(row);
+      });
+      envSection.appendChild(list);
+    }
   }
 
   function show(index) {

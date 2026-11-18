@@ -9,6 +9,8 @@ The reviewer's real stack, the whole window, and one sentence.
 - An overview panel opens the page: the description of the change, shortened, one row per pull request, with the deploy order.
 - scripts/screens.mjs: click a button by its words (`clickText`), wait for words (`waitText`), scroll to a heading (`scroll`, `scrollText`), a whole-page picture (`full`), and shots.json with the address of each picture. A click scrolls to a button whose middle is off the window.
 - One scrubber per entry, for drawings as well as screens.
+- Screens can replay One after the other: all of Before, then all of Now, each at full width. Full screen on every entry fills the screen with it (the browser's real full screen where allowed).
+- An Environments panel at the end of the list: each app's commit for Before and for Now, and the Run Before, Run Now, Merge and Put it back buttons with what each does.
 
 ## v2.11.0 (2026-11-15)
 Drawings, and no decision buttons.
