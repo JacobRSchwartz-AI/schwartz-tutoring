@@ -63,9 +63,9 @@ const save = () => writeFileSync(statePath, JSON.stringify(state, null, 1));
 function run(command, cwd) {
   return new Promise((done) => {
     const child = spawn(command, { cwd, shell: true, windowsHide: true });
-    let out = '';
-    child.stdout.on('data', (c) => { out += c; }); child.stderr.on('data', (c) => { out += c; });
-    child.on('close', (code) => done({ code, out: out.trim() }));
+    let out = '', stdout = '';
+    child.stdout.on('data', (c) => { out += c; stdout += c; }); child.stderr.on('data', (c) => { out += c; });
+    child.on('close', (code) => done({ code, out: out.trim(), stdout }));
     child.on('error', (error) => done({ code: 1, out: String(error) }));
   });
 }
@@ -156,7 +156,19 @@ const NEVER = /^(main|master|prod|production|release)([-_/].*)?$/i;
 async function glabJson(step, args) {
   const r = await run(`glab ${args} -F json`, step.dir);
   if (r.code !== 0) { throw new Error(`${step.name}: glab ${args} failed\n${r.out.slice(-800)}`); }
-  return JSON.parse(r.out.slice(r.out.search(/[[{]/)));
+  return firstJson(r.stdout || r.out, `${step.name}: glab ${args}`);
+}
+// glab sometimes prints a notice (a new version, a warning) before or after its JSON: read only the JSON value
+function firstJson(text, what) {
+  const start = text.search(/[[{]/);
+  if (start < 0) { throw new Error(`${what} printed no JSON\n${text.slice(0, 400)}`); }
+  let depth = 0, inString = false, escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inString) { if (escaped) { escaped = false; } else if (c === '\\') { escaped = true; } else if (c === '"') { inString = false; } continue; }
+    if (c === '"') { inString = true; } else if (c === '{' || c === '[') { depth++; } else if (c === '}' || c === ']') { depth--; if (depth === 0) { return JSON.parse(text.slice(start, i + 1)); } }
+  }
+  throw new Error(`${what} printed JSON that does not end\n${text.slice(start, start + 400)}`);
 }
 const viewMr = (step) => glabJson(step, `mr view ${Number(step.mr)}`);
 // why this request must not be merged from here, or null
