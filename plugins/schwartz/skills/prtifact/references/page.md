@@ -4,29 +4,48 @@ Start from a copy of [../assets/template.html](../assets/template.html). It is o
 
 1. A `<title>`, a font link and a `<style>` block. Leave them alone, except to change the title.
 2. The content, between `<!-- PRTIFACT CONTENT START -->` and `<!-- PRTIFACT CONTENT END -->`. Replace all of it.
-3. A `<script>` at the bottom. Leave it alone. It builds the app from what you wrote: the top bar, the list down the left, the options row, the steps of each drawing, the marks and Play.
+3. A `<script>` at the bottom. Leave it alone. It builds the app from what you wrote: the top bar, the list down the left, the controls, the steps of each board and Play.
 
-You write plain sections in order. The script turns them into one screen. The page opens on the first entry with a blank board.
+You write plain sections in order. The script turns them into one screen. The page opens on the overview.
 
 The example content in the template is a made-up change, kept small so every part is visible. Read it once before you write your own.
 
-## 1. Title and top bar
+## 1. Title, top bar and overview
 
 - `<title>`: two to four words that name this page, such as "Shipping PRtifact". Not a sentence.
 - `<header>`: an `<h1>` with what the change does, as a short phrase, and one `<a>` to the change. The script shows the link as an arrow button beside the name; write its text as what it opens ("Open pull request #214"), which becomes the button's label for screen readers.
 - For a stack of pull requests, add `data-list="The stack"` to `<header>` to rename the list on the left, and give each entry its own link with `data-href` (section 2).
+- **Take control.** When a control server was set up for this change ([../scripts/control.mjs](../scripts/control.mjs)), put its address on the header: `data-control="http://localhost:4747"`, `data-key="<the key in control.json>"`, and `data-home="<the app's address to open>"`. The list on the left then ends with Run Before, Run Now and Put it back, and every screens entry that has `data-open` gets its two Take control buttons. Add `data-merge` (no value) only when control.json lists merge requests; it adds the Merge link. Without `data-control` none of this shows, and the page is a plain explanation.
+
+```html
+<header data-control="http://localhost:4747" data-key="854f20f5" data-home="http://localhost:3001/dashboard" data-merge>
+  <h1>Tutor Relationship Management (TRM)</h1>
+  <a href="https://gitlab.com/.../merge_requests/180">Open Client merge request !180</a>
+</header>
+```
+
+- **The overview** is `<section id="about" data-name="Overview">`: an `<h2>`, a `<dl>` of short rows, and a `<p class="from">` saying where it comes from. It is the description of the change, shortened: what the idea is, one row per pull request (the `<dt>` may link to it), the deploy order, what the author says is still to do. It is the first thing in the list and the panel the page opens on. Keep it to what fits without scrolling.
+
+```html
+<section id="about" data-name="Overview">
+  <h2>What this change is</h2>
+  <dl>
+    <dt>The idea</dt><dd>Free shipping is decided on what the customer pays after the coupon.</dd>
+    <dt>Deploy</dt><dd>One service, no migration.</dd>
+  </dl>
+  <p class="from">From the pull request's description, shortened.</p>
+</section>
+```
 
 ## 2. One entry
 
-Each entry is a `<section class="change">`. For one pull request, an entry is one change that matters. For a stack, an entry is one pull request.
+Each entry is a `<section class="change">`. For one pull request, an entry is one change that matters. For a stack, an entry is one pull request, or one thing a person does.
 
 ```html
 <section class="change" data-name="Compare what they pay" data-pen="blue">
-  <p class="verdict">Free shipping looks at the total after the coupon.</p>
+  <p class="line">A $60 cart with a $15 coupon: is it over the $50 free-shipping line, or under it?</p>
   <svg class="board" data-view="before" viewBox="0 0 640 190" role="img" aria-label="..."> ... </svg>
-  <ol class="says"><li>...one sentence per step...</li></ol>
   <svg class="board" data-view="now" viewBox="0 0 640 190" role="img" aria-label="..."> ... </svg>
-  <ol class="says"><li>...</li></ol>
 </section>
 ```
 
@@ -34,21 +53,22 @@ Each entry is a `<section class="change">`. For one pull request, an entry is on
 |---|---|
 | `data-name` | The label in the list on the left, two to four words. |
 | `data-pen` | This entry's color: `blue`, `purple` or `brown`. Give neighbors different pens. Red and green are never a pen. |
-| `data-labels` | The names of the two drawings, as `Without it\|With it`. Leave it out to get `Before\|Now`. Use Before and Now when the old code handled this situation and got it wrong. Use "Without it" and "With it" when the old code never reached the situation, for whatever reason (it stopped earlier, or the path did not exist), so the piece only matters because of the rest of the change. |
-| `data-href` | A link to this entry's own pull request. Use it in a stack. It shows as an arrow at the end of the options row. |
+| `data-labels` | The names of the two boards, as `Without it\|With it`. Leave it out to get `Before\|Now`. Use Before and Now when the old code handled this situation and got it wrong. Use other names when the code is new and the two boards are two cases of one rule ("A real come-back\|Already with another tutor"). |
+| `data-href` | A link to this entry's own pull request. Use it in a stack. It shows as an arrow at the end of the controls. |
 
-Use only the parts listed here: the two boards, the sentences after each, and the verdict. There is no code on the page; the reviewer reads the code on the pull request.
+Use only the parts listed here: the sentence, and either the two boards or one screens board. There is no code on the page and no other prose in an entry.
 
-The `p.verdict` is the conclusion. It stays hidden until the last step of the drawing, then appears under it.
+The `p.line` is the one sentence. It shows above the board from the start, underlined in the entry's color. It is a complete statement of the scenario the picture answers (who does what, on which real case, and the question), not a title and not the conclusion.
 
 ### The drawing, in SVG
 
-Each entry has two boards, `data-view="before"` and `data-view="now"`. They stack, and the steps run through the first board and then the second. The second board stays off the screen until its first message starts. The board starts blank. Each board has a thread of messages on its right, starting level with the top of the board. Play shows a typing mark in the thread, then the step's message, then draws the step in, waits long enough to read, and goes on; it stops at the end of this entry and offers the next one. The two small arrows go one step back or forward. Each new step is drawn in.
+Each drawing entry has two boards, `data-view="before"` and `data-view="now"`. They sit side by side on a wide screen and stack on a narrow one, and the steps run through the first board and then the second. The second board stays faint until its first step. Both start blank. Play draws one step, waits long enough to look, and goes on; it stops at the end of this entry and offers the next one. The two small arrows and the scrubber go one step at a time. Each new step is drawn in.
 
 - Wrap what appears together in `<g data-step="1">`, `<g data-step="2">` and so on. Anything outside a step group is on the board from the start.
 - In the "before" board put everything in steps, so it starts blank. In the "now" board, write outside any group the parts that are the same as in Before (the time line, the lanes, the names), at the same coordinates. Then draw what happens now in steps: the new piece in the pen color, nothing from Before's wrong result. Do not copy Before's ink and slash it; leave out what no longer happens, and put a short pen note where its absence matters.
-- After each board, an `<ol class="says">` with one `<li>` per step: the message that lands in the thread beside the drawing at that step. The "before" board is the steps to recreate: its first message is the question ("What would have to happen for a family to pay twice?"), and each later message is one thing that has to happen, in order. The page never numbers the first "before" message and numbers every one after it, under the title Steps to recreate. Step 1 of the "before" board draws the named parts and goes with the question. A message for a step that names the real case says so: "Here: Sep 27, 1 hour, $56.00."
-- Draw the things the code acts on (sessions, hours, invoices, a timer), not the code. Name every thing before it acts. If the drawing has "A" and "B", the step that brings them in says who they are. If it uses a word from the code ("split", "held back"), an early step shows what that is.
+- **There are no messages beside the board,** so each step's meaning is written on the board as part of that step: a few words next to the mark it adds ("quick check-in", "still due Dec 1", "worked out"). Do not write an `<ol class="says">`; the page ignores it.
+- Draw the things the code acts on (sessions, hours, invoices, a timer), not the code. Name every thing before it acts. If the drawing has "A" and "B", the step that brings them in says who they are.
+- The last step of each board is its conclusion: a check or an X and a few words, bottom left.
 - Give each board a `role="img"` and an `aria-label` that says what the finished drawing shows.
 
 **The canvas.** Use `viewBox="0 0 640 H"` with H between 180 and 260. The board is at most 640 px wide on the page. On a phone it is about 360 px wide, so everything is drawn at a little over half size: the 20 px handwriting comes out near 11 px. Keep a drawing readable at that size: few, large words, no tables of more than three columns, and nothing in the small class that the reader has to read to follow the step.
@@ -74,7 +94,7 @@ Each entry has two boards, `data-view="before"` and `data-view="now"`. They stac
 | Down | `M100 40 L100 120 m-6 -10 l6 10 l6 -10` |
 | Up | `M100 120 L100 40 m-6 10 l6 -10 l6 10` |
 
-For a slanted or curved arrow, draw the two head strokes about 11 units long, each turned about 28 degrees from the line's direction at its end. Say in the step sentence where the arrow goes, so a head that is slightly off does no harm.
+For a slanted or curved arrow, draw the two head strokes about 11 units long, each turned about 28 degrees from the line's direction at its end. Label what the arrow points at, so a head that is slightly off does no harm.
 
 **Marks.**
 
@@ -89,59 +109,81 @@ For a slanted or curved arrow, draw the two head strokes about 11 units long, ea
 
 **Curved and slanted arrows.** For a head at the end point (x, y), take the direction the line arrives from: for a curve, from its last control point to (x, y). With that angle a, the two head strokes go from (x, y) to (x − 11·cos(a − 28°), y − 11·sin(a − 28°)) and (x − 11·cos(a + 28°), y − 11·sin(a + 28°)). A slash across a curve goes at the point halfway along it: in a browser, `path.getPointAtLength(path.getTotalLength() / 2)`.
 
-**Time lines with many labels.** Every tick label on a time line is something the reader must read, so use few ticks and the large hand for them: only the times the steps talk about. If the dates do not fit at 20 px, the board is too wide in time; cut it to the part the change is about. To see every step at once, open the page with `#change-2-all` at the end of the address (the 2 is the number of the entry). `#cases` and `#decisions` open the two whole-change panels.
+**Time lines with many labels.** Every tick label on a time line is something the reader must read, so use few ticks and the large hand for them: only the times the steps talk about. If the dates do not fit at 20 px, the board is too wide in time; cut it to the part the change is about. To see every step at once, open the page with `#change-2-all` at the end of the address (the 2 is the number of the entry). `#about`, `#cases` and `#limits` open the whole-change panels.
 
 ### Screens, in place of the two drawings
 
-A screens entry has one `div.screens` and its `ol.says`, instead of the two boards.
+A screens entry has one `div.screens` instead of the two boards.
 
 ```html
-<section class="change" data-name="One alert, then gone" data-pen="blue">
-  <p class="verdict">A wrong password shows one alert, and Sign in still works.</p>
-  <div class="screens" data-caption="Sign-in page">
-    <div class="shot" data-step="1">
-      <div class="pane"><img src="screens/before/1-open.png" alt="Before: the empty sign-in form"></div>
-      <div class="pane"><img src="screens/now/1-open.png" alt="Now: the same form"></div>
+<section class="change" data-name="One check-in call" data-pen="brown">
+  <p class="line">Before the call the campus manager opens that tutor's page and logs the check-in.</p>
+  <div class="screens" data-caption="Admin, a tutor's page, signed in as the test admin" data-open="http://localhost:3001/dashboard/admin/tutors/3091/">
+    <div class="shot" data-step="1" data-do="Open Tutors Analytics. Now the table has a Reconnect column.">
+      <div class="pane"><img src="screens/analytics/before/1-table.png" alt="Before: the leaderboard without a Reconnect column"></div>
+      <div class="pane"><img src="screens/analytics/now/1-table.png" alt="Now: the same leaderboard with a Reconnect column"></div>
     </div>
-    <div class="shot" data-step="2">
-      <div class="pane"><img src="screens/before/2-wrong.png" alt="Before: two red alerts cover the button">
-        <span class="ring red" style="left:8%; top:70%; width:84%; height:24%"></span></div>
-      <div class="pane"><img src="screens/now/2-wrong.png" alt="Now: one alert, the button clear">
-        <span class="ring" style="left:8%; top:78%; width:84%; height:12%"></span></div>
+    <div class="shot" data-step="2" data-do="Press Save check-in. The page now says Next Dec 1." data-before="no such page">
+      <div class="pane"><img src="screens/checkin/now/5-saved.png" alt="Now: the top of the page reads Next Dec 1, Last Nov 17">
+        <span class="ring" style="left:77%; top:26%; width:7%; height:5%"></span></div>
     </div>
-    <div class="shot" data-step="3">
-      <div class="pane"><div class="gone">the click lands on the alert strip; nothing happens</div></div>
-      <div class="pane"><img src="screens/now/3-click.png" alt="Now: signing in"></div>
+    <div class="shot" data-step="3" data-do="Press Copy message. Now the row says Reached out today.">
+      <div class="pane"><div class="gone">the message is copied and nothing is recorded</div></div>
+      <div class="pane"><img src="screens/dashboard/now/3-copied.png" alt="Now: Reached out today, in green"></div>
     </div>
   </div>
-  <ol class="says"><li>What does a parent see after typing a wrong password twice?</li><li>...</li><li>...</li></ol>
 </section>
 ```
 
-- One `div.shot` per step, `data-step` from 1, and exactly one `<li>` per `div.shot`: the first `<li>` (the question) goes with the first pair. The page warns in the console when the counts differ. Each shot has two `div.pane`, Before on the left and Now on the right. The page shows only the current step's pair, with a scrubber under it that moves both sides together. Tapping the pictures goes one step on. A Bigger button fills the window with the two pictures; the arrow keys step and Esc comes back. `#change-N-all` shows every pair, one under the other.
-- `data-caption` on `div.screens` names the page shown ("Sign-in page"). `data-labels="Before|Now"` renames the two columns; it defaults to the entry's labels.
-- A `span.ring` marks the one thing to look at. Place it in percent of the picture: `left` and `top` of its corner, `width` and `height`. It takes the entry's pen color; add `red` for what is wrong or `green` for what is right. Never place it by eye: add a `{ "rect": "<the element>", "within": <the same clip as the shot> }` step to the plan, and copy the `style` it prints into log.txt.
-- `div.gone` stands in for a picture when one side has nothing to show at that step. Say in a few words why.
+- One `div.shot` per step, `data-step` from 1. The entry opens on step 1, the page as found. The page shows only the current step, with the scrubber in the controls moving it. Tapping the pictures goes one step on. `#change-N-all` shows every step, one under the other, with its line.
+- `data-do` on each shot is its one short line: the action, then what to look at. It shows over the pictures, numbered.
+- A shot with two `div.pane` is Before on the left and Now on the right. **A shot with one `div.pane` is Now alone, at full width**; use it when the page or the control did not exist before, and say why in `data-before` ("no such page"), which shows beside the Now tag.
+- `div.gone` stands in for a picture when one side has nothing to show at that step. Say in a few words why, and say if that side was not run.
+- Every picture is the whole window (no `clip` in the plan). Side by side, each is half the panel, so the page offers Before and Now buttons that show one side at full width, and Bigger, which fills the window; the arrow keys step and Esc comes back.
+- `data-open` on `div.screens` is the address Take control opens for this entry, on the reviewer's own stack. A shot may carry its own `data-open` when it shows a different page. It only shows buttons when the header has `data-control`.
+- `data-caption` on `div.screens` names the page shown and who is signed in. `data-labels="Before|Now"` renames the two sides; it defaults to the entry's labels.
+- A `span.ring` marks the one thing to look at, placed in percent of the picture: `left` and `top` of its corner, `width` and `height`. It takes the entry's pen color; add `red` for what is wrong or `green` for what is right. Use one only where the eye would not find the thing. Never place it by eye: use the point the log says a click landed on, or a `{ "rect": "<the element>" }` step, which prints the `style`.
 - Every `<img>` has an `alt` that says what it shows.
-- Pictures are files next to the page. When publishing as a Claude artifact, send them as the artifact's supporting files at the same relative paths (`screens/before/1-open.png`). Where the page must be a single file, embed each picture as a data URI instead; keep the whole page under 16 MB.
+- Pictures are files next to the page. When publishing as a Claude artifact, send them as the artifact's supporting files at the same relative paths (`screens/desk/now/1-open.png`). Where the page must be a single file, embed each picture as a data URI instead; keep the whole page under 16 MB.
 
-The screens come from [../scripts/screens.mjs](../scripts/screens.mjs). Its header lists every step a plan can use. A plan for the example above:
+**Taking the pictures.** The screens come from [../scripts/screens.mjs](../scripts/screens.mjs), run against the reviewer's real stack, switched between the two sides by [../scripts/control.mjs](../scripts/control.mjs). Both files list everything they take in their headers. A plan for a page with no ids to click:
 
 ```json
-{ "out": "screens/before", "width": 1280, "height": 800, "scale": 2,
-  "mocks": [{ "match": "/auth/login", "status": 401, "json": { "message": "Invalid username or password" } }],
+{ "out": "checkin/now", "width": 1440, "height": 900,
   "steps": [
-    { "go": "http://localhost:3001/login" }, { "shot": "1-open", "clip": "form" },
-    { "type": ["#email", "test@example.com"] }, { "type": ["#password", "wrong"] },
-    { "click": "button[type=submit]" }, { "click": "button[type=submit]" }, { "wait": 500 }, { "shot": "2-wrong", "clip": "main" },
-    { "click": "button[type=submit]" }, { "shot": "3-click", "clip": "main" } ] }
+    { "go": "http://localhost:3001/auth/sign-in" },
+    { "type": ["input[type=email]", "test.admin@example.com"] }, { "type": ["input[type=password]", "the-shared-test-password"] }, { "key": "Enter" }, { "wait": 4000 },
+    { "go": "http://localhost:3001/dashboard/admin/tutors/3091/" }, { "waitText": "Students to reconnect" }, { "wait": 3000 }, { "shot": "1-top" },
+    { "clickText": "Log check-in" }, { "wait": 1500 }, { "shot": "2-form" },
+    { "clickText": "Save check-in" }, { "wait": 4000 }, { "shot": "3-saved" } ] }
 ```
 
-Run it once with `"out": "screens/before"` against the old commit and once with `"out": "screens/now"` against the new one. Read both `log.txt` files: they say what each click landed on, which is often the whole story.
+Write one plan per entry and side, the same actions on both, and run Before's plans, switch, then Now's. Read every `log.txt`: it says what each click landed on, which is often the whole story, and it gives you ring positions. `shots.json` records the address each picture was taken at, for `data-open`.
+
+**The control file.** One per change, in `.prtifact/<change>/control.json`:
+
+```json
+{ "name": "Tutor CRM", "port": 4747, "key": "854f20f53ef00bec", "serve": ".",
+  "repos": [
+    { "name": "API", "dir": "C:/code/api", "before": "origin/dev", "now": "origin/tutor-crm-api",
+      "leaveNow": ["npx knex migrate:down 20261118000000_add_tutor_check_ins.ts --knexfile src/knexfile.ts"],
+      "enterBefore": ["npx knex migrate:latest --knexfile src/knexfile.ts"],
+      "enterNow": ["npx knex migrate:latest --knexfile src/knexfile.ts"] },
+    { "name": "Client", "dir": "C:/code/client", "before": "origin/dev", "now": "origin/tutor-crm-client", "generated": ["tsconfig.tsbuildinfo"] }
+  ],
+  "wait": ["http://localhost:3000/api/", "http://localhost:3001/"],
+  "allow": ["http://localhost:3001"],
+  "merge": [ { "name": "API", "dir": "C:/code/api", "mr": 323, "into": "dev", "sha": "<the Now commit>", "then": { "from": "dev", "to": "main", "title": "Tutor CRM API" } } ] }
+```
+
+- `leaveNow` undoes exactly the migrations the change adds, newest first, by name. It runs on Now's code, before any checkout, because only Now's code knows how. Name them; do not roll back "the last batch".
+- `generated` lists tracked files a dev server keeps rewriting (a build cache). Those, and nothing else, are reset so git can switch. If git still refuses, the reviewer has real changes there: stop and tell them.
+- `merge` is optional and only for requests that already exist. Each names the branch it goes into and the commit that was reviewed; the server refuses if the request has moved on, is a draft, has conflicts, or targets a main branch. `then` is the next request to open (dev into main); the server opens it and links to it and never merges it.
+- Start it with `node control.mjs control.json` and leave it running if the reviewer will use Take control. `/restore` puts every checkout back on the branch it was on.
 
 ## 3. The case chart
 
-This goes in `<section id="cases" data-name="Cases">`. In the template the order is: the header, the cases, then `<section id="changes">` holding the entries, then the limits. The list on the left always shows the entries first and the cases and limits under them, whatever the order in the file.
+This goes in `<section id="cases" data-name="Cases">`. In the template the order is: the header, the overview, the cases, then `<section id="changes">` holding the entries, then the limits. The list on the left always shows the entries first and the cases and limits under them, whatever the order in the file.
 
 ```html
 <table class="chart">
@@ -182,8 +224,9 @@ These are requirements for a page published as a Claude artifact. The template m
 
 - The file has no `<!doctype>`, `<html>`, `<head>` or `<body>` tags. It starts with `<title>`.
 - Fonts load from Google Fonts only. Nothing else loads from another site: no script, no image, no stylesheet. Screen pictures are the page's own supporting files or data URIs, never links to another site.
+- A published page cannot load or frame anything on the reviewer's machine, so the running app is never embedded in it. Take control is a plain link that opens a new tab on `localhost`; the switching happens there.
 - Every color is a variable defined on `:root`, with a dark set under `prefers-color-scheme: dark` and `[data-theme="dark"]`. Do not write a literal color in the content.
 - The page is one screen high. The list on the left and the panel each scroll by themselves if they need to; the page does not, and nothing scrolls sideways.
 - Nothing moves until the reader presses Play or an arrow.
 
-Outside Claude, the file opens in any browser as it is.
+Outside Claude, the file opens in any browser as it is. With `"serve": "."` in the control file, the control server also serves the page at its own address.

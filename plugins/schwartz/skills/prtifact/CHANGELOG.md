@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.0.0 (2026-11-17)
+The reviewer's real stack, the whole window, and one sentence.
+- No thread of messages. Each entry has one sentence on top that states the scenario, then the picture. A drawing explains itself with the words on its board; a screens step has one short line (`data-do`). The two boards of a drawing sit side by side.
+- Screens are the whole window, not a crop, taken from the real apps with nothing mocked. Before and Now buttons show one side at full width so the two can be flipped in the same spot. A page that did not exist before is shown alone at full width (a shot with one pane).
+- scripts/control.mjs, Take control: a small local server that puts the reviewer's own running stack on Before or Now (undoes the change's migrations by name, checks out each commit, runs that side's migrations, waits for the apps) and opens the page there. The capture uses it to do one side and then the other; the page's Take control buttons use it afterwards. It records the branches it found and puts them back.
+- Merge, from the same server: only merge requests that exist, in the listed order, only into the branch named, only at the reviewed commit, never into a main branch. Then it opens the next requests (dev into main) and links to them. The button is on the server's own page, so a link alone merges nothing.
+- An overview panel opens the page: the description of the change, shortened, one row per pull request, with the deploy order.
+- scripts/screens.mjs: click a button by its words (`clickText`), wait for words (`waitText`), scroll to a heading (`scroll`, `scrollText`), a whole-page picture (`full`), and shots.json with the address of each picture. A click scrolls to a button whose middle is off the window.
+- One scrubber per entry, for drawings as well as screens.
+
 ## v2.11.0 (2026-11-15)
 Drawings, and no decision buttons.
 - Now is drawn fresh: the same picture as Before, in the same layout, showing what happens now, with the new piece in the pen color. What went away is simply not drawn (a short pen note marks an absence that matters). Before can show a wrong result in red where it happens. This follows his most common board habit, the same picture redrawn per case (457 drawings), instead of marking up the old picture.
