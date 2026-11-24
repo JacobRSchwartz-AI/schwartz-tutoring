@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.1.0 (2026-11-23)
+The drawings come from a tutoring session.
+- scripts/session.mjs rehearses the change as a full tutoring session before anything is drawn: a tutor on the strongest model, given the tutoring skill's method and whiteboard conventions and a brief of the change, teaches a student on the smallest model who knows one line about the topic. The student writes down its assumptions first and holds them until a board breaks them. It runs both sides through the Claude Code CLI, with no tools.
+- The debrief (unclear.md) says which assumptions broke, what was unclear and what got it unstuck, what the student only nodded along to, and which boards the tutor would keep or drop. Stuck points become the entries, the board that fixed each one becomes the drawing, and what the student never needed comes off the page.
+
 ## v3.0.0 (2026-11-17)
 The reviewer's real stack, the whole window, and one sentence.
 - No thread of messages. Each entry has one sentence on top that states the scenario, then the picture. A drawing explains itself with the words on its board; a screens step has one short line (`data-do`). The two boards of a drawing sit side by side.
