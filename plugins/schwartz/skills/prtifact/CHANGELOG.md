@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.2.0 (2026-11-30)
+Full screen goes down the whole list.
+- In full screen the controls gain two buttons, named after the entry before and the entry after. They go there and stay in full screen, so a reviewer can read every entry without coming back to the list. The up and down keys do the same; left and right still step, Esc still comes back.
+- "Next: ..." at the end of an entry keeps full screen on as well.
+- Full screen is now the page's, not one entry's: the browser's real full screen is asked for once and kept while the reader moves between entries.
+- An arrow key pressed while the scrubber has the focus moves the scrubber only (it used to step twice).
+
 ## v3.1.0 (2026-11-23)
 The drawings come from a tutoring session.
 - scripts/session.mjs rehearses the change as a full tutoring session before anything is drawn: a tutor on the strongest model, given the tutoring skill's method and whiteboard conventions and a brief of the change, teaches a student on the smallest model who knows one line about the topic. The student writes down its assumptions first and holds them until a board breaks them. It runs both sides through the Claude Code CLI, with no tools.
