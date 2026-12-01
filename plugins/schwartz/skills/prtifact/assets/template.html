@@ -168,6 +168,10 @@ div.screens .ring.red { border-color: var(--pen-red); } div.screens .ring.green 
 /* Full screen: the whole entry (sentence, controls, board) fills the window; Esc comes back */
 .bar button.full { background: none; border: 1.5px solid var(--ink); border-radius: 2px; padding: 4px 11px; font-family: var(--mono); font-size: 12.5px; cursor: pointer; }
 .bar button.full[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* in full screen the list on the left is covered, so the bar carries the way to the entry before and the entry after */
+.bar button.hop { display: none; background: none; border: 1.5px solid var(--ink); border-radius: 2px; padding: 4px 11px; font-family: var(--mono); font-size: 12.5px; cursor: pointer; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+section.change.full .bar button.hop { display: inline-block; }
+.bar button.hop:disabled { opacity: 0.35; cursor: default; }
 section.change.full { position: fixed; inset: 0; z-index: 30; background: var(--paper); overflow: auto; max-width: none; padding-block: max(12px, env(safe-area-inset-top, 0px)) 12px; padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
 section.change.full .line { font-size: 22px; margin-bottom: 8px; max-width: none; }
 section.change.full .boards { max-width: none; }
@@ -357,6 +361,45 @@ a.envact:hover { background: var(--ink); color: var(--paper); }
   function takeUrl(sideName, to) { return control + '/take?side=' + sideName + (to ? '&to=' + encodeURIComponent(to) : '') + (key ? '&k=' + encodeURIComponent(key) : ''); }
 
   var current = 0, timer = null, built = [];
+
+  // Full screen: the entry on screen fills the window (the real full screen where the browser allows it).
+  // It belongs to the page, not to one entry, so it stays on when the reader moves to another entry.
+  var fullOn = false, nativeFull = false, root = document.documentElement;
+  function markFull() {
+    built.forEach(function (b, i) {
+      if (!b.fullButton) { return; }
+      var on = fullOn && i === current;
+      b.section.classList.toggle('full', on);
+      b.fullButton.setAttribute('aria-pressed', on ? 'true' : 'false'); b.fullButton.textContent = on ? 'Exit full screen' : 'Full screen';
+    });
+  }
+  function setFull(on) {
+    fullOn = Boolean(on && built[current] && built[current].fullButton);
+    markFull();
+    try {
+      if (fullOn && !document.fullscreenElement && root.requestFullscreen) { var asked = root.requestFullscreen(); if (asked && asked.catch) { asked.catch(function () { /* the window-filling view is enough */ }); } }
+      else if (!fullOn && document.fullscreenElement && document.exitFullscreen) { document.exitFullscreen(); }
+    } catch (error) { /* the window-filling view is enough */ }
+  }
+  // to another entry, by its place in the list, starting it from its first step
+  function hop(index) {
+    if (index < 0 || index >= changeSections.length) { return; }
+    stopPlay(); show(first + index); built[first + index].restart();
+  }
+  document.addEventListener('fullscreenchange', function () {
+    if (document.fullscreenElement) { nativeFull = true; }
+    else if (nativeFull) { nativeFull = false; if (fullOn) { setFull(false); } }
+  });
+  // in full screen: left and right step, up and down go to the entry before and after, Esc comes back
+  document.addEventListener('keydown', function (e) {
+    if (!fullOn) { return; }
+    if (e.key === 'Escape') { setFull(false); return; }
+    if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { return; }
+    var entry = built[current];
+    if (e.key === 'ArrowRight') { entry.stepBy(1); } else if (e.key === 'ArrowLeft') { entry.stepBy(-1); }
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); hop(current - first + 1); }
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); hop(current - first - 1); }
+  });
   function navButton(label, badge) {
     var b = el('button'); b.type = 'button';
     b.appendChild(el('span', 'n', badge)); b.appendChild(el('span', 'name', label)); b.title = label;
@@ -452,33 +495,26 @@ a.envact:hover { background: var(--ink); color: var(--paper); }
     var scrub = el('input', 'scrub'); scrub.type = 'range'; scrub.step = '1'; scrub.setAttribute('aria-label', 'Scrub through the steps');
     var doing = el('p', 'doing'); doing.setAttribute('aria-live', 'polite');
     bar.appendChild(stepper); bar.appendChild(scrub); bar.appendChild(count); bar.appendChild(seg);
-    // Full screen: this entry fills the window (the real full screen where the browser allows it); arrows step, Esc comes back
-    var fullButton = el('button', 'full', 'Full screen'), native = false; fullButton.type = 'button'; fullButton.setAttribute('aria-pressed', 'false');
-    fullButton.title = 'Fill the screen with this entry (arrow keys step, Esc comes back)';
-    function setFull(on) {
-      section.classList.toggle('full', on);
-      fullButton.setAttribute('aria-pressed', on ? 'true' : 'false'); fullButton.textContent = on ? 'Exit full screen' : 'Full screen';
-      try {
-        if (on && section.requestFullscreen) { var asked = section.requestFullscreen(); if (asked && asked.catch) { asked.catch(function () { /* the window-filling view is enough */ }); } }
-        else if (!on && document.fullscreenElement && document.exitFullscreen) { document.exitFullscreen(); }
-      } catch (error) { /* the window-filling view is enough */ }
-    }
-    fullButton.addEventListener('click', function () { setFull(!section.classList.contains('full')); });
-    document.addEventListener('fullscreenchange', function () {
-      if (document.fullscreenElement === section) { native = true; }
-      else if (native) { native = false; if (section.classList.contains('full')) { setFull(false); } }
-    });
-    document.addEventListener('keydown', function (e) {
-      if (section.hidden || !section.classList.contains('full')) { return; }
-      if (e.key === 'Escape') { setFull(false); } else if (e.key === 'ArrowRight' && !next.disabled) { next.click(); } else if (e.key === 'ArrowLeft' && !back.disabled) { back.click(); }
-    });
+    // Full screen fills the window with this entry: left and right step, up and down change entry, Esc comes back
+    var fullButton = el('button', 'full', 'Full screen'); fullButton.type = 'button'; fullButton.setAttribute('aria-pressed', 'false');
+    fullButton.title = 'Fill the screen with this entry (left and right step, up and down change entry, Esc comes back)';
+    fullButton.addEventListener('click', function () { setFull(!fullOn); });
     bar.appendChild(fullButton);
+    // shown only in full screen, where the list on the left is covered: the entry before and the entry after
+    var before = index > 0 ? changeSections[index - 1].getAttribute('data-name') : '';
+    var after = index + 1 < changeSections.length ? changeSections[index + 1].getAttribute('data-name') : '';
+    var hopBack = el('button', 'hop', before ? '↑ ' + before : '↑'), hopOn = el('button', 'hop', after ? after + ' ↓' : '↓');
+    hopBack.type = 'button'; hopBack.disabled = !before; hopBack.title = before ? 'The entry before: ' + before : 'This is the first entry';
+    hopOn.type = 'button'; hopOn.disabled = !after; hopOn.title = after ? 'The next entry: ' + after : 'This is the last entry';
+    hopBack.setAttribute('aria-label', hopBack.title); hopOn.setAttribute('aria-label', hopOn.title);
+    hopBack.addEventListener('click', function () { hop(index - 1); }); hopOn.addEventListener('click', function () { hop(index + 1); });
+    bar.appendChild(hopBack); bar.appendChild(hopOn);
     if (section.getAttribute('data-href')) {
       var out = el('a', 'out', '↗'); out.href = section.getAttribute('data-href'); out.target = '_blank'; out.rel = 'noopener';
       out.title = 'Open this change'; out.setAttribute('aria-label', 'Open this change'); bar.appendChild(out);
     }
     var onward = el('button', 'onward', index + 1 < changeSections.length ? 'Next: ' + changeSections[index + 1].getAttribute('data-name') + ' →' : '');
-    onward.type = 'button'; onward.addEventListener('click', function () { stopPlay(); show(first + index + 1); built[first + index + 1].restart(); });
+    onward.type = 'button'; onward.addEventListener('click', function () { hop(index + 1); });
     if (line) { section.insertBefore(line, section.firstChild); }
     section.appendChild(bar);
     if (onlyScreens) { section.appendChild(doing); }
@@ -540,6 +576,7 @@ a.envact:hover { background: var(--ink); color: var(--paper); }
     var nav = navButton(section.getAttribute('data-name'), String(index + 1));
     nav.addEventListener('click', function () { stopPlay(); show(first + index); });
     built.push({ section: section, nav: nav, paint: paint, playButton: playButton, restart: restart, name: 'change-' + (index + 1),
+      fullButton: fullButton, stepBy: function (by) { var button = by > 0 ? next : back; if (!button.disabled) { button.click(); } },
       toEnd: function () { step = total(); paint(false); } });
   });
 
@@ -575,6 +612,8 @@ a.envact:hover { background: var(--ink); color: var(--paper); }
   function show(index) {
     current = Math.max(0, Math.min(built.length - 1, index));
     built.forEach(function (b, i) { b.section.hidden = i !== current; b.nav.setAttribute('aria-current', i === current ? 'true' : 'false'); });
+    // full screen follows the reader to the entry now on screen; a panel that is not an entry has no full screen
+    if (fullOn && !built[current].fullButton) { setFull(false); } else { markFull(); }
     built[current].paint(false);
     main.scrollTop = 0;
     try { history.replaceState(null, '', '#' + built[current].name); } catch (error) { /* the hash is a convenience only */ }
