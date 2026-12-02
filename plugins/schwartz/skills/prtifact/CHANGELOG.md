@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.5.0 (2026-12-01)
+One machine, several walkthroughs.
+- Two pages can now take the same machine from each other. scripts/control.mjs keeps one record for the whole machine of which walkthrough holds the checkouts and the database (`~/.prtifact/holder.json`). Run it locally on a second page first undoes the first page's change, with that page's own undo commands on that page's own code, then puts the machine on its own. Before this, the second page checked out its branch on top of the first page's database changes and its migrations failed.
+- Put it back works from any page: it undoes whichever walkthrough holds the machine and returns every checkout to the branch it was on before any walkthrough took over.
+- A setup step that failed halfway is run again on the next click. It used to answer "Already on Now" and skip it, because the checkouts were already there.
+- `/status` also says which walkthrough holds the machine.
+
 ## v3.4.0 (2026-12-01)
 The site's own look.
 - A page now looks like one more screen of the Schwartz Tutoring admin site (the Legacy dashboard): Open Sans everywhere, the site's colors, a white sidebar with the pencil logo and the list, the orange gradient band across the top with the name of the change and Run it locally, and each panel on a white card with the site's soft shadow, pulled up over the band. Primary buttons are orange, the rest are the site's white buttons. Light and dark themes both follow the site's palette.

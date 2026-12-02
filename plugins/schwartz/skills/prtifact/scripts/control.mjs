@@ -41,7 +41,13 @@
 //   /take?side=now&to=http://localhost:3001/some/page&k=KEY     switch if needed, then open the page
 //   /restore?k=KEY                                              undo Now's migrations, go back to the branches found at the start
 //   /merge?k=KEY                                                show the merge requests as they are right now, with one button
-//   /status                                                     which side each checkout is on
+//   /status                                                     which side each checkout is on, and which walkthrough holds the machine
+//
+// One machine, several walkthroughs: only one of them holds the checkouts and the database at a time. Who holds
+// them is written in one file for the whole machine (~/.prtifact/holder.json, or PRTIFACT_HOLDER), with the
+// branches that were checked out before any walkthrough took over. Taking over from another walkthrough first
+// undoes that one's change (its leaveNow commands, read from its own control file, run on its own code), then
+// goes on as usual. Put it back undoes whichever walkthrough holds the machine and returns to those first branches.
 //
 // Rules it keeps: it never commits, pushes or stashes, and it discards nothing except the files a repo lists
 // as "generated". If a checkout has other changes that block the switch, git refuses and the page shows
@@ -53,8 +59,9 @@
 // opens the "then" requests (dev into main) and links to them; merging those stays in GitLab.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
-import { resolve, dirname, join, extname, normalize } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync, rmSync } from 'node:fs';
+import { resolve, dirname, join, extname, normalize, basename } from 'node:path';
+import { homedir } from 'node:os';
 
 const configPath = resolve(process.argv[2] || 'control.json');
 if (!existsSync(configPath)) { console.error('usage: node control.mjs control.json'); process.exit(2); }
@@ -62,8 +69,30 @@ const config = JSON.parse(readFileSync(configPath, 'utf8'));
 const base = dirname(configPath), statePath = join(base, '.control-state.json');
 const port = config.port || 4747, repos = config.repos || [];
 const allow = config.allow || [];
-const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : { side: null, original: {} };
-const save = () => writeFileSync(statePath, JSON.stringify(state, null, 1));
+
+// ---- who holds this machine: one record for every walkthrough on it ----
+const holderPath = resolve(process.env.PRTIFACT_HOLDER || join(homedir(), '.prtifact', 'holder.json'));
+const key = (dir) => { const d = resolve(dir).replace(/\\/g, '/'); return process.platform === 'win32' ? d.toLowerCase() : d; };
+const mine = (holder) => !!holder && key(holder.config) === key(configPath);
+function writeHolder(holder) { mkdirSync(dirname(holderPath), { recursive: true }); writeFileSync(holderPath, JSON.stringify(holder, null, 1)); }
+function clearHolder() { rmSync(holderPath, { force: true }); }
+// read fresh every time: another walkthrough's helper may have taken over since the last click
+function readHolder() {
+  if (existsSync(holderPath)) { try { return JSON.parse(readFileSync(holderPath, 'utf8')); } catch { return null; } }
+  // a helper from before v3.5.0 kept its own record beside the control file: carry it over once
+  if (existsSync(statePath)) {
+    let old = null;
+    try { old = JSON.parse(readFileSync(statePath, 'utf8')); } catch { /* unreadable: nothing to carry */ }
+    if (old && old.side) {
+      const original = {};
+      for (const repo of repos) { if (old.original && old.original[repo.name]) { original[key(repo.dir)] = old.original[repo.name]; } }
+      const holder = { config: configPath, name: config.name || basename(base), port, side: old.side, original };
+      writeHolder(holder); rmSync(statePath, { force: true });
+      return holder;
+    }
+  }
+  return null;
+}
 
 function run(command, cwd) {
   return new Promise((done) => {
@@ -127,29 +156,56 @@ async function fetchAll(say) {
     if (r.code !== 0) { say(`${repo.name}: could not fetch, going on with what is here (${r.out.split('\n')[0].slice(0, 160)})`); }
   }
 }
+// undo another walkthrough's change, so this one starts from a database and checkouts nothing else has touched
+async function release(holder, say) {
+  say(`${holder.name || 'Another walkthrough'} holds this machine. Undoing it first.`);
+  if (holder.side !== 'now') { return; }
+  let other;
+  try { other = JSON.parse(readFileSync(holder.config, 'utf8')); }
+  catch { throw new Error(`${holder.name} holds this machine, but its control file is gone (${holder.config}), so what it added cannot be undone from here. Put the checkouts and the database back by hand, then delete ${holderPath}.`); }
+  for (const repo of other.repos || []) {
+    if (!(repo.leaveNow || []).length) { continue; }
+    // its commands only work on its own code
+    if (await head(repo) !== await shaOf(repo, repo.now)) {
+      throw new Error(`${holder.name} added things to the database, and ${repo.name} is no longer on its commit (${repo.now}), so they cannot be undone from here. Check out ${repo.now} in ${repo.dir} and open this link again.`);
+    }
+    await runAll(repo, repo.leaveNow, say);
+  }
+}
 async function switchTo(side, say) {
   await fetchAll(say);
-  const from = await sideNow();
-  if (!Object.keys(state.original).length) {
-    for (const repo of repos) { state.original[repo.name] = await branchOf(repo); }
-    save();
+  let holder = readHolder();
+  const original = holder ? { ...holder.original } : {};
+  if (holder && !mine(holder)) {
+    await release(holder, say);
+    // its change is undone; the first branches stay on record under this walkthrough from here on
+    holder = { config: configPath, name: config.name || basename(base), port, side: null, original };
+    writeHolder(holder);
   }
-  if (from === side) { say(`Already on ${side === 'now' ? 'Now' : 'Before'}.`); }
+  // the branch each checkout was on before any walkthrough touched it; kept until Put it back
+  for (const repo of repos) { if (!(key(repo.dir) in original)) { original[key(repo.dir)] = await branchOf(repo); } }
+  holder = { config: configPath, name: config.name || basename(base), port, side: holder ? holder.side : null, original };
+  writeHolder(holder);
+  const from = await sideNow();
+  if (from === side && holder.side === side) { say(`Already on ${side === 'now' ? 'Now' : 'Before'}.`); }
   else {
-    // only Now's code knows how to undo Now's migrations, so that happens before any checkout
-    if (state.side === 'now' || from === 'now') { for (const repo of repos) { await runAll(repo, repo.leaveNow, say); } }
-    state.side = null; save();
-    for (const repo of repos) {
-      const ref = side === 'now' ? repo.now : repo.before;
-      say(`${repo.name}: check out ${ref}`);
-      await resetGenerated(repo);
-      const was = await head(repo);
-      const r = await git(repo, `switch --detach "${ref}"`);
-      if (r.code !== 0) { throw new Error(`${repo.name}: git would not switch to ${ref}\n${r.out.slice(-1500)}`); }
-      await installIfChanged(repo, was, say);
+    if (from === side) { say(`The checkouts are on ${side === 'now' ? 'Now' : 'Before'} already. Running its setup, which has not finished here yet.`); }
+    else {
+      // only Now's code knows how to undo Now's migrations, so that happens before any checkout
+      if (holder.side === 'now' || from === 'now') { for (const repo of repos) { await runAll(repo, repo.leaveNow, say); } }
+      holder.side = null; writeHolder(holder);
+      for (const repo of repos) {
+        const ref = side === 'now' ? repo.now : repo.before;
+        say(`${repo.name}: check out ${ref}`);
+        await resetGenerated(repo);
+        const was = await head(repo);
+        const r = await git(repo, `switch --detach "${ref}"`);
+        if (r.code !== 0) { throw new Error(`${repo.name}: git would not switch to ${ref}\n${r.out.slice(-1500)}`); }
+        await installIfChanged(repo, was, say);
+      }
     }
     for (const repo of repos) { await runAll(repo, side === 'now' ? repo.enterNow : repo.enterBefore, say); }
-    state.side = side; save();
+    holder.side = side; writeHolder(holder);
     await sleep(2500); // give the file watchers a moment to notice and restart
   }
   for (const url of config.wait || []) {
@@ -164,11 +220,18 @@ async function switchTo(side, say) {
   }
 }
 async function restore(say) {
-  const from = await sideNow();
-  if (state.side === 'now' || from === 'now') { for (const repo of repos) { await runAll(repo, repo.leaveNow, say); } }
-  for (const repo of repos) {
-    const to = state.original[repo.name];
-    if (!to) { continue; }
+  const holder = readHolder();
+  if (!holder) { say('No walkthrough holds this machine. Nothing to put back.'); return; }
+  let theirs = [];
+  if (mine(holder)) {
+    if (holder.side === 'now' || await sideNow() === 'now') { for (const repo of repos) { await runAll(repo, repo.leaveNow, say); } }
+  } else {
+    await release(holder, say);
+    try { theirs = JSON.parse(readFileSync(holder.config, 'utf8')).repos || []; } catch { /* release already coped with a missing file */ }
+  }
+  holder.side = null; writeHolder(holder);
+  for (const [dir, to] of Object.entries(holder.original || {})) {
+    const repo = [...repos, ...theirs].find((r) => key(r.dir) === dir) || { name: basename(dir), dir };
     say(`${repo.name}: back to ${to}`);
     await resetGenerated(repo);
     const was = await head(repo);
@@ -177,7 +240,7 @@ async function restore(say) {
     await installIfChanged(repo, was, say);
     await runAll(repo, repo.afterRestore, say);
   }
-  state.side = null; state.original = {}; save();
+  clearHolder();
 }
 
 // ---- merging: only what the file lists, only into the branch it names, never into a main branch ----
@@ -251,7 +314,8 @@ const server = createServer(async (req, res) => {
     const rows = [];
     for (const repo of repos) { rows.push({ name: repo.name, at: await branchOf(repo), before: repo.before, now: repo.now }); }
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ name: config.name, side: await sideNow(), repos: rows }, null, 1)); return;
+    const holder = readHolder();
+    res.end(JSON.stringify({ name: config.name, side: await sideNow(), holder: holder ? holder.name : null, holds: mine(holder), repos: rows }, null, 1)); return;
   }
   if (url.pathname === '/take' || url.pathname === '/restore') {
     const side = url.searchParams.get('side'), to = url.searchParams.get('to') || '';
@@ -268,7 +332,7 @@ const server = createServer(async (req, res) => {
       if (taking) {
         const names = repos.map((r) => `${r.name} on ${side === 'now' ? r.now : r.before}`).join(', ');
         res.end(`</ul><p>Ready: ${esc(names)}.</p>` + (to ? `<p>Opening <a href="${esc(to)}">${esc(to)}</a></p><script>location.replace(${JSON.stringify(to)})</script>` : ''));
-      } else { res.end('</ul><p>Every checkout is back on the branch it was on, and Now\'s migrations are undone.</p>'); }
+      } else { res.end('</ul><p>Every checkout is back on the branch it was on before any walkthrough took over, and what the walkthrough added to the database is undone.</p>'); }
     } catch (error) {
       console.error(error.message);
       res.end(`</ul><p class="bad">Stopped. Nothing further was changed.</p><pre>${esc(error.message)}</pre>`);
@@ -319,4 +383,5 @@ const server = createServer(async (req, res) => {
   }
   res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found');
 });
+readHolder(); // carries over a record from before v3.5.0, if this walkthrough held the machine
 server.listen(port, '127.0.0.1', () => console.log(`Take control for "${config.name || ''}" on http://localhost:${port}/  (${repos.map((r) => r.name).join(', ')})`));
