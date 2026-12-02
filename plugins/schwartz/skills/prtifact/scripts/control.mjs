@@ -31,6 +31,10 @@
 //   "allow": ["http://localhost:3001", "http://localhost:3002"],          the only places "to" may point
 //   "fetch": true,                           fetch each checkout's origin before a switch, so a branch this machine
 //                                            has never seen is there to check out (the default; false to skip)
+//   "signIn": { "url": "http://localhost:3000/api/auth/login",            optional: after a switch, sign the browser in to the local app
+//               "body": { "username": "test.admin@example.com", "password": "the-shared-test-password" } },
+//                                            as a test account, so the page opens signed in. Only an app on this machine
+//                                            (localhost), only a test account of the local copy, never a real password.
 //   "merge": [                               optional: the merge requests, in the order they must go in (GitLab, via glab)
 //     { "name": "API", "dir": "C:/code/api", "mr": 323, "into": "dev", "sha": "<the commit this page reviewed>",
 //       "then": { "from": "dev", "to": "main", "title": "Tutor CRM API" } }   the next request to open, never merged here
@@ -39,6 +43,7 @@
 //
 // Links:
 //   /take?side=now&to=http://localhost:3001/some/page&k=KEY     switch if needed, then open the page
+//   /signin?to=http://localhost:3001/some/page&k=KEY            sign in as the file's test account, then open the page (/take ends here)
 //   /restore?k=KEY                                              undo Now's migrations, go back to the branches found at the start
 //   /merge?k=KEY                                                show the merge requests as they are right now, with one button
 //   /status                                                     which side each checkout is on, and which walkthrough holds the machine
@@ -125,6 +130,22 @@ async function answers(url) {
 }
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const allowed = (to) => allow.some((a) => to === a || to.startsWith(a + '/'));
+// Sign in to the local app as the file's test account and hand back the cookies it set. The helper and the app are
+// both on localhost, and a cookie belongs to the host whatever the port, so the browser can take them from here.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+async function signInCookies() {
+  const at = new URL(config.signIn.url);
+  if (!LOCAL.test(at.hostname)) { throw new Error(`signIn only signs in to an app on this machine (localhost). ${at.hostname} is somewhere else.`); }
+  let r;
+  try { r = await fetch(at, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config.signIn.body || {}), redirect: 'manual', signal: AbortSignal.timeout(15000) }); }
+  catch { throw new Error(`Nothing answered at ${at.origin}${at.pathname}.`); }
+  const cookies = r.headers.getSetCookie();
+  if (r.status >= 400) { throw new Error(`The app refused the test account (it answered ${r.status}).`); }
+  if (!cookies.length) { throw new Error(`The app answered ${r.status} but set no cookie, so there is nothing to sign the browser in with.`); }
+  return cookies;
+}
 
 let busy = Promise.resolve();
 // one switch at a time; `say` writes a line to the page as it happens
@@ -327,15 +348,34 @@ const server = createServer(async (req, res) => {
     try {
       if (!keyed) { throw new Error('This link has no key, or the wrong one. Open it from the PRtifact page.'); }
       if (taking && side !== 'now' && side !== 'before') { throw new Error('side must be before or now'); }
-      if (taking && to && !allow.some((a) => to === a || to.startsWith(a + '/'))) { throw new Error(`Not a page this file allows: ${to}`); }
+      if (taking && to && !allowed(to)) { throw new Error(`Not a page this file allows: ${to}`); }
       await locked(() => (taking ? switchTo(side, say) : restore(say)));
       if (taking) {
         const names = repos.map((r) => `${r.name} on ${side === 'now' ? r.now : r.before}`).join(', ');
-        res.end(`</ul><p>Ready: ${esc(names)}.</p>` + (to ? `<p>Opening <a href="${esc(to)}">${esc(to)}</a></p><script>location.replace(${JSON.stringify(to)})</script>` : ''));
+        // with a test account in the file, go by way of /signin so the page opens signed in
+        const next = to && config.signIn ? `/signin?to=${encodeURIComponent(to)}${config.key ? '&k=' + encodeURIComponent(config.key) : ''}` : to;
+        res.end(`</ul><p>Ready: ${esc(names)}.</p>` + (to ? `<p>${config.signIn ? 'Signing in as the test account and opening' : 'Opening'} <a href="${esc(next)}">${esc(to)}</a></p><script>location.replace(${JSON.stringify(next)})</script>` : ''));
       } else { res.end('</ul><p>Every checkout is back on the branch it was on before any walkthrough took over, and what the walkthrough added to the database is undone.</p>'); }
     } catch (error) {
       console.error(error.message);
       res.end(`</ul><p class="bad">Stopped. Nothing further was changed.</p><pre>${esc(error.message)}</pre>`);
+    }
+    return;
+  }
+  if (url.pathname === '/signin') {
+    const to = url.searchParams.get('to') || '';
+    const title = `${config.name || 'This change'}: signing in`;
+    try {
+      if (!keyed) { throw new Error('This link has no key, or the wrong one. Open it from the PRtifact page.'); }
+      if (!config.signIn || !config.signIn.url) { throw new Error('This control file names no test account to sign in as.'); }
+      if (!to || !allowed(to)) { throw new Error(`Not a page this file allows: ${to}`); }
+      const cookies = await signInCookies();
+      res.writeHead(302, { Location: to, 'Set-Cookie': cookies, 'Cache-Control': 'no-store' }); res.end();
+    } catch (error) {
+      console.error(error.message);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(`<title>${esc(title)}</title>${STYLE}<h1>${esc(title)}</h1><p class="bad">Could not sign in for you.</p><pre>${esc(error.message)}</pre>`
+        + (to && allowed(to) ? `<p>The app is on the change all the same: <a href="${esc(to)}">open the page</a> and sign in there.</p>` : ''));
     }
     return;
   }
