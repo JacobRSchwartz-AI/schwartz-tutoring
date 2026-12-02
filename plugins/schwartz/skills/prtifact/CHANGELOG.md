@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.6.0 (2026-12-01)
+Run it locally opens the app signed in.
+- A control file can name a test account (`signIn`: the local app's own sign-in address and the body it expects). After a switch, the helper signs in as that account and hands the browser the app's cookie on the way to the page, so Run it locally and Take control land on the screen and not on the sign-in form. Whoever was signed in before is replaced; signing in as someone else afterwards works as always.
+- Only an app on this machine: the helper refuses a `signIn` address that is not localhost. Only a test account of the local copy, never a real password. The account lives in the control file on the reviewer's machine and is never put on the page.
+- If the sign-in does not work, the page says so and links to the app, which is on the change all the same.
+
 ## v3.5.0 (2026-12-01)
 One machine, several walkthroughs.
 - Two pages can now take the same machine from each other. scripts/control.mjs keeps one record for the whole machine of which walkthrough holds the checkouts and the database (`~/.prtifact/holder.json`). Run it locally on a second page first undoes the first page's change, with that page's own undo commands on that page's own code, then puts the machine on its own. Before this, the second page checked out its branch on top of the first page's database changes and its migrations failed.
