@@ -1,5 +1,42 @@
 # Changelog
 
+## v3.4.0 (2026-12-01)
+The site's own look.
+- A page now looks like one more screen of the Schwartz Tutoring admin site (the Legacy dashboard): Open Sans everywhere, the site's colors, a white sidebar with the pencil logo and the list, the orange gradient band across the top with the name of the change and Run it locally, and each panel on a white card with the site's soft shadow, pulled up over the band. Primary buttons are orange, the rest are the site's white buttons. Light and dark themes both follow the site's palette.
+- No handwriting font anywhere. A reviewer took the old one for Comic Sans. The lettering on a board is Open Sans at its condensed width, which takes no more room than the handwriting did, so drawings made for the old look still fit.
+- The drawings keep their pens: the site's navy for the base, one pen color per entry, green for right, red for wrong. The pens are retuned to sit with the site's colors and stay readable in both themes; the third pen is teal (`data-pen="teal"`, and `brown` still works and draws in teal).
+- On a laptop of 1366 pixels the Before and Now drawings sit side by side.
+
+## v3.3.0 (2026-11-30)
+Run it locally.
+- The top bar has one more button when a helper was set up for the change: Run it locally. One click puts the reader's own running stack on the change and opens the app, so a page hands over the explanation and the thing itself.
+- scripts/control.mjs now fetches each checkout before a switch (a branch this machine has never seen is there to check out), runs a repo's `install` command when its lock file changed (on a switch and on Put it back), and says which app it is waiting for and to start it, instead of waiting in silence. It still starts nothing by itself.
+- Environments can end with the same steps written out (`pre.steps`) and a Copy button, for a machine where the helper is not running. A published page cannot tell which case it is in, so after a click on Run it locally a line beside it points there.
+
+## v3.2.0 (2026-11-30)
+Full screen goes down the whole list.
+- In full screen the controls gain two buttons, named after the entry before and the entry after. They go there and stay in full screen, so a reviewer can read every entry without coming back to the list. The up and down keys do the same; left and right still step, Esc still comes back.
+- "Next: ..." at the end of an entry keeps full screen on as well.
+- Full screen is now the page's, not one entry's: the browser's real full screen is asked for once and kept while the reader moves between entries.
+- An arrow key pressed while the scrubber has the focus moves the scrubber only (it used to step twice).
+
+## v3.1.0 (2026-11-23)
+The drawings come from a tutoring session.
+- scripts/session.mjs rehearses the change as a full tutoring session before anything is drawn: a tutor on the strongest model, given the tutoring skill's method and whiteboard conventions and a brief of the change, teaches a student on the smallest model who knows one line about the topic. The student writes down its assumptions first and holds them until a board breaks them. It runs both sides through the Claude Code CLI, with no tools.
+- The debrief (unclear.md) says which assumptions broke, what was unclear and what got it unstuck, what the student only nodded along to, and which boards the tutor would keep or drop. Stuck points become the entries, the board that fixed each one becomes the drawing, and what the student never needed comes off the page.
+
+## v3.0.0 (2026-11-17)
+The reviewer's real stack, the whole window, and one sentence.
+- No thread of messages. Each entry has one sentence on top that states the scenario, then the picture. A drawing explains itself with the words on its board; a screens step has one short line (`data-do`). The two boards of a drawing sit side by side.
+- Screens are the whole window, not a crop, taken from the real apps with nothing mocked. Before and Now buttons show one side at full width so the two can be flipped in the same spot. A page that did not exist before is shown alone at full width (a shot with one pane).
+- scripts/control.mjs, Take control: a small local server that puts the reviewer's own running stack on Before or Now (undoes the change's migrations by name, checks out each commit, runs that side's migrations, waits for the apps) and opens the page there. The capture uses it to do one side and then the other; the page's Take control buttons use it afterwards. It records the branches it found and puts them back.
+- Merge, from the same server: only merge requests that exist, in the listed order, only into the branch named, only at the reviewed commit, never into a main branch. Then it opens the next requests (dev into main) and links to them. The button is on the server's own page, so a link alone merges nothing.
+- An overview panel opens the page: the description of the change, shortened, one row per pull request, with the deploy order.
+- scripts/screens.mjs: click a button by its words (`clickText`), wait for words (`waitText`), scroll to a heading (`scroll`, `scrollText`), a whole-page picture (`full`), and shots.json with the address of each picture. A click scrolls to a button whose middle is off the window.
+- One scrubber per entry, for drawings as well as screens.
+- Screens can replay One after the other: all of Before, then all of Now, each at full width. Full screen on every entry fills the screen with it (the browser's real full screen where allowed).
+- An Environments panel at the end of the list: each app's commit for Before and for Now, and the Run Before, Run Now, Merge and Put it back buttons with what each does.
+
 ## v2.11.0 (2026-11-15)
 Drawings, and no decision buttons.
 - Now is drawn fresh: the same picture as Before, in the same layout, showing what happens now, with the new piece in the pen color. What went away is simply not drawn (a short pen note marks an absence that matters). Before can show a wrong result in red where it happens. This follows his most common board habit, the same picture redrawn per case (457 drawings), instead of marking up the old picture.

@@ -20,20 +20,27 @@
 //     { "click": "button[type=submit]" },   a real mouse click at the middle of the element: whatever is
 //                                           on top there gets it, and log.txt says what that was. The page
 //                                           scrolls only if the element is out of the window
+//     { "clickText": "Log check-in" },       the same click, on the first visible button, link, tab or label whose
+//                                           text is exactly this (else contains it). For pages without ids.
+//                                           ["Save", "#modal"] looks only inside #modal
 //     { "hover": ".alert" },                 move the mouse onto an element (no click)
 //     { "moveTo": [20, 20] },                move the mouse to a point (for example, away from something)
 //     { "clickAt": [640, 760] },             a real click at a point
 //     { "select": ["#pageSize", "50"] },     set a <select> and fire its change event
 //     { "key": "Enter" },
 //     { "waitFor": ".alert" },               up to 10 s
+//     { "waitText": "Students to reconnect" },   until the page shows these words, up to 20 s
+//     { "scroll": "#reconnect" },            bring an element to the top of the window ("scrollText": "words" finds it by text)
 //     { "wait": 800 },
 //     { "eval": "document.title" },          result goes to log.txt
 //     { "evalFile": "count-rows.js" },       the same, from a file next to the plan (no JSON escaping)
 //     { "rect": ".alert", "within": [0, 380, 640, 280] }   where an element sits inside a crop, in percent,
 //                                           ready for a ring: left, top, width, height ("within" may also be a
 //                                           selector, or left out for the whole window)
-//     { "shot": "1-start" },                 saves 1-start.png (the window); add "clip": "selector" for one
-//                                           element, or "clip": [x, y, width, height] in CSS pixels of the window
+//     { "shot": "1-start" },                 saves 1-start.png (the window, which is what a full-view screens entry
+//                                           wants); add "clip": "selector" for one element, "clip": [x, y, width,
+//                                           height] in CSS pixels of the window, or "full": true for the whole page.
+//                                           shots.json in "out" records the address each picture was taken at
 //   ]
 // }
 //
@@ -161,8 +168,31 @@ const middleOf = (selector) => js(`(() => {
   const e = [...document.querySelectorAll(${q(selector)})].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; });
   if (!e) { throw new Error('nothing visible matches ' + ${q(selector)}); }
   let b = e.getBoundingClientRect();
-  if (b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) { e.scrollIntoView({ block: 'center' }); b = e.getBoundingClientRect(); }
+  const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  if (cx < 0 || cx > innerWidth || cy < 0 || cy > innerHeight) { e.scrollIntoView({ block: 'center' }); b = e.getBoundingClientRect(); }
   return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+// the first visible thing a person could press whose text is exactly these words, else contains them
+const byText = (text, within) => `(() => {
+  const want = ${q(text)}.trim().toLowerCase(), root = ${within ? `document.querySelector(${q(within)})` : 'document'};
+  if (!root) { return null; }
+  const seen = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
+  const said = (n) => (n.innerText || n.value || n.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ').toLowerCase();
+  const press = [...root.querySelectorAll('button, a, [role=button], [role=tab], [role=menuitem], [role=option], label, summary, input[type=submit]')].filter(seen);
+  const any = [...root.querySelectorAll('h1, h2, h3, h4, th, td, p, span, div, li')].filter((n) => seen(n) && !n.children.length);
+  return press.find((n) => said(n) === want) || press.find((n) => said(n).includes(want)) || any.find((n) => said(n) === want) || any.find((n) => said(n).includes(want)) || null; })()`;
+const middleOfText = (text, within) => js(`(() => { const e = ${byText(text, within)};
+  if (!e) { throw new Error('nothing visible says ' + ${q(text)}); }
+  let b = e.getBoundingClientRect();
+  const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  if (cx < 0 || cx > innerWidth || cy < 0 || cy > innerHeight) { e.scrollIntoView({ block: 'center' }); b = e.getBoundingClientRect(); }
+  return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+async function waitText(text, ms = 20000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) {
+    if (await js(`document.body && document.body.innerText.toLowerCase().includes(${q(text.toLowerCase())})`)) { return true; }
+  }
+  throw new Error(`the page never showed: ${text}`);
+}
+const taken = [];
 async function waitFor(selector, ms = 10000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) {
     if (await js(`!!document.querySelector(${q(selector)})`)) { return true; }
@@ -173,7 +203,7 @@ async function waitFor(selector, ms = 10000) {
 let failed = false;
 try {
   for (const [i, step] of (plan.steps || []).entries()) {
-    const [verb] = Object.keys(step).filter((k) => k !== 'clip' && k !== 'within');
+    const [verb] = Object.keys(step).filter((k) => k !== 'clip' && k !== 'within' && k !== 'full');
     note(`${i + 1}. ${verb} ${JSON.stringify(step[verb])}`);
     if (verb === 'go') {
       // a new address that differs only after # would not load again, so clear the page first
@@ -195,6 +225,20 @@ try {
       const r = await middleOf(step.click);
       await clickAt(r.x, r.y);
       await sleep(300);
+    } else if (verb === 'clickText') {
+      const [text, within] = Array.isArray(step.clickText) ? step.clickText : [step.clickText];
+      for (const end = Date.now() + 10000; Date.now() < end; await sleep(200)) { if (await js(`!!${byText(text, within)}`)) { break; } }
+      const r = await middleOfText(text, within);
+      await clickAt(r.x, r.y);
+      await sleep(400);
+    } else if (verb === 'waitText') {
+      await waitText(step.waitText);
+    } else if (verb === 'scroll' || verb === 'scrollText') {
+      const found = verb === 'scroll' ? `document.querySelector(${q(step.scroll)})` : byText(step.scrollText);
+      // the thing may still be loading: give it up to 15 s to appear
+      for (const end = Date.now() + 15000; Date.now() < end; await sleep(250)) { if (await js(`!!${found}`)) { break; } }
+      await js(`(() => { const e = ${found}; if (!e) { throw new Error('nothing to scroll to'); } e.scrollIntoView({ block: 'start' }); })()`);
+      await sleep(400);
     } else if (verb === 'hover') {
       await waitFor(step.hover);
       const r = await middleOf(step.hover);
@@ -244,6 +288,11 @@ try {
           return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; })()`);
         params.clip = { ...b, scale: 1 }; params.captureBeyondViewport = true;
       }
+      if (step.full) {
+        const { cssContentSize: size } = await send('Page.getLayoutMetrics');
+        params.clip = { x: 0, y: 0, width: size.width, height: size.height, scale: 1 }; params.captureBeyondViewport = true;
+      }
+      taken.push({ shot: step.shot, url: await js('location.href') });
       const { data } = await send('Page.captureScreenshot', params);
       const png = Buffer.from(data, 'base64');
       writeFileSync(join(out, `${step.shot}.png`), png);
@@ -255,6 +304,7 @@ try {
 } catch (error) {
   failed = true; note(`FAILED: ${error.message}`);
 } finally {
+  if (taken.length) { writeFileSync(join(out, 'shots.json'), JSON.stringify(taken, null, 1)); }
   appendFileSync(join(out, 'log.txt'), `=== ${planPath} (${new Date().toISOString()})\n` + log.join('\n') + '\n\n');
   ws.close(); browser.kill();
   await sleep(500);
