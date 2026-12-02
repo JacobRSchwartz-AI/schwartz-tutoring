@@ -15,7 +15,7 @@ The example content in the template is a made-up change, kept small so every par
 - `<title>`: two to four words that name this page, such as "Shipping PRtifact". Not a sentence.
 - `<header>`: an `<h1>` with what the change does, as a short phrase, and one `<a>` to the change. The script shows the link as an arrow button beside the name; write its text as what it opens ("Open pull request #214"), which becomes the button's label for screen readers.
 - For a stack of pull requests, add `data-list="The stack"` to `<header>` to rename the list on the left, and give each entry its own link with `data-href` (section 2).
-- **Take control.** When a control server was set up for this change ([../scripts/control.mjs](../scripts/control.mjs)), put its address on the header: `data-control="http://localhost:4747"`, `data-key="<the key in control.json>"`, and `data-home="<the app's address to open>"`. The list on the left then ends with Environments, whose panel has Run Before, Run Now and Put it back, and every screens entry that has `data-open` gets its two Take control buttons. Add `data-merge` (no value) only when control.json lists merge requests; it adds the Merge button to that panel. Without `data-control` none of this shows, and the page is a plain explanation.
+- **Take control.** When a control server was set up for this change ([../scripts/control.mjs](../scripts/control.mjs)), put its address on the header: `data-control="http://localhost:4747"`, `data-key="<the key in control.json>"`, and `data-home="<the app's address to open>"`. The list on the left then ends with Environments, whose panel has Run Before, Run Now and Put it back, and every screens entry that has `data-open` gets its two Take control buttons. Add `data-merge` (no value) only when control.json lists merge requests; it adds the Merge button to that panel. The top bar also gets **Run it locally** on the right: one link that puts the stack on Now and opens `data-home`. A published page cannot tell whether the helper is running on the reader's machine, so after a click a small line beside the button points to Environments. Without `data-control` none of this shows, and the page is a plain explanation.
 
 ```html
 <header data-control="http://localhost:4747" data-key="854f20f5" data-home="http://localhost:3001/dashboard" data-merge>
@@ -24,7 +24,7 @@ The example content in the template is a made-up change, kept small so every par
 </header>
 ```
 
-- **Environments** is `<section id="env" data-name="Environments">`, written last: an `<h2>`, a `<p class="sub">` saying which apps and ports this is, and a chart with the columns Piece, Before and Now and one row per app (branch and short commit) plus one for the database (what Now's migrations add). The script adds the buttons under it, each with a line saying what it does. If you leave the section out and the header has `data-control`, the panel still appears with the buttons alone.
+- **Environments** is `<section id="env" data-name="Environments">`, written last: an `<h2>`, a `<p class="sub">` saying which apps and ports this is, and a chart with the columns Piece, Before and Now and one row per app (branch and short commit) plus one for the database (what Now's migrations add). The script adds the buttons under it, each with a line saying what it does. End the section with a `<pre class="steps">`: the same thing by hand, in plain words, for a machine where the helper is not running (each app's branch, the migrations to run, the page to open, and anything that must be safe before an app is started). It is written so it can be pasted to an assistant as it stands; the script puts a Copy button under it. If you leave the section out and the header has `data-control`, the panel still appears with the buttons alone.
 - **The overview** is `<section id="about" data-name="Overview">`: an `<h2>`, a `<dl>` of short rows, and a `<p class="from">` saying where it comes from. It is the description of the change, shortened: what the idea is, one row per pull request (the `<dt>` may link to it), the deploy order, what the author says is still to do. It is the first thing in the list and the panel the page opens on. Keep it to what fits without scrolling.
 
 ```html
@@ -53,13 +53,13 @@ Each entry is a `<section class="change">`. For one pull request, an entry is on
 | Attribute | Meaning |
 |---|---|
 | `data-name` | The label in the list on the left, two to four words. |
-| `data-pen` | This entry's color: `blue`, `purple` or `brown`. Give neighbors different pens. Red and green are never a pen. |
+| `data-pen` | This entry's color: `blue`, `purple` or `teal` (`brown`, from older pages, also draws in teal). Give neighbors different pens. Red and green are never a pen. |
 | `data-labels` | The names of the two boards, as `Without it\|With it`. Leave it out to get `Before\|Now`. Use Before and Now when the old code handled this situation and got it wrong. Use other names when the code is new and the two boards are two cases of one rule ("A real come-back\|Already with another tutor"). |
 | `data-href` | A link to this entry's own pull request. Use it in a stack. It shows as an arrow at the end of the controls. |
 
 Use only the parts listed here: the sentence, and either the two boards or one screens board. There is no code on the page and no other prose in an entry.
 
-The `p.line` is the one sentence. It shows above the board from the start, underlined in the entry's color. It is a complete statement of the scenario the picture answers (who does what, on which real case, and the question), not a title and not the conclusion.
+The `p.line` is the one sentence. It heads the entry's card from the start, under the entry's name, with a bar in the entry's color beside it. It is a complete statement of the scenario the picture answers (who does what, on which real case, and the question), not a title and not the conclusion.
 
 ### The drawing, in SVG
 
@@ -72,15 +72,15 @@ Each drawing entry has two boards, `data-view="before"` and `data-view="now"`. T
 - The last step of each board is its conclusion: a check or an X and a few words, bottom left.
 - Give each board a `role="img"` and an `aria-label` that says what the finished drawing shows.
 
-**The canvas.** Use `viewBox="0 0 640 H"` with H between 180 and 260. The board is at most 640 px wide on the page. On a phone it is about 360 px wide, so everything is drawn at a little over half size: the 20 px handwriting comes out near 11 px. Keep a drawing readable at that size: few, large words, no tables of more than three columns, and nothing in the small class that the reader has to read to follow the step.
+**The canvas.** Use `viewBox="0 0 640 H"` with H between 180 and 260. The board is at most 640 px wide on the page. On a phone it is about 360 px wide, so everything is drawn at a little over half size: the 18 px lettering comes out near 10 px. Keep a drawing readable at that size: few, large words, no tables of more than three columns, and nothing in the small class that the reader has to read to follow the step.
 
 **Classes.**
 
 | Class | On | Result |
 |---|---|---|
-| (none) | `<text>` | Handwriting, 20 px, black. About 7.1 units per character on average, up to 8 for words with wide letters (m, w, capitals). |
-| `s` | `<text>` | Smaller handwriting, 16.5 px. About 6.0 units per character, up to 6.7. |
-| `k` | `<path>`, `<rect>`, `<line>` | A black pen stroke, no fill. |
+| (none) | `<text>` | Open Sans at its condensed width, semibold, 18 px, in the base ink (the site's navy; light in the dark theme). About 6.8 units per character on average, up to 7.8 for words with wide letters (m, w, capitals). |
+| `s` | `<text>` | The same lettering, smaller, 15 px. About 5.7 units per character, up to 6.4. |
+| `k` | `<path>`, `<rect>`, `<line>` | A pen stroke in the base ink, no fill. |
 | `pen` | text or stroke | This entry's color. Use it for everything the change adds. |
 | `red`, `green` | text or stroke | Wrong or removed, and right. |
 | `gray` | text or stroke | A helper line only: a guide, a reference line, a "now" marker. Never the old state. |
@@ -110,14 +110,14 @@ For a slanted or curved arrow, draw the two head strokes about 11 units long, ea
 
 **Curved and slanted arrows.** For a head at the end point (x, y), take the direction the line arrives from: for a curve, from its last control point to (x, y). With that angle a, the two head strokes go from (x, y) to (x − 11·cos(a − 28°), y − 11·sin(a − 28°)) and (x − 11·cos(a + 28°), y − 11·sin(a + 28°)). A slash across a curve goes at the point halfway along it: in a browser, `path.getPointAtLength(path.getTotalLength() / 2)`.
 
-**Time lines with many labels.** Every tick label on a time line is something the reader must read, so use few ticks and the large hand for them: only the times the steps talk about. If the dates do not fit at 20 px, the board is too wide in time; cut it to the part the change is about. To see every step at once, open the page with `#change-2-all` at the end of the address (the 2 is the number of the entry). `#about`, `#cases` and `#limits` open the whole-change panels.
+**Time lines with many labels.** Every tick label on a time line is something the reader must read, so use few ticks and the large lettering for them: only the times the steps talk about. If the dates do not fit at 18 px, the board is too wide in time; cut it to the part the change is about. To see every step at once, open the page with `#change-2-all` at the end of the address (the 2 is the number of the entry). `#about`, `#cases` and `#limits` open the whole-change panels.
 
 ### Screens, in place of the two drawings
 
 A screens entry has one `div.screens` instead of the two boards.
 
 ```html
-<section class="change" data-name="One check-in call" data-pen="brown">
+<section class="change" data-name="One check-in call" data-pen="teal">
   <p class="line">Before the call the campus manager opens that tutor's page and logs the check-in.</p>
   <div class="screens" data-caption="Admin, a tutor's page, signed in as the test admin" data-open="http://localhost:3001/dashboard/admin/tutors/3091/">
     <div class="shot" data-step="1" data-do="Open Tutors Analytics. Now the table has a Reconnect column.">
