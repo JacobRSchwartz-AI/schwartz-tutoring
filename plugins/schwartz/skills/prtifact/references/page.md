@@ -181,6 +181,7 @@ Write one plan per entry and side, the same actions on both, and run Before's pl
 - `generated` lists tracked files a dev server keeps rewriting (a build cache). Those, and nothing else, are reset so git can switch. If git still refuses, the reviewer has real changes there: stop and tell them.
 - `merge` is optional and only for requests that already exist. Each names the branch it goes into and the commit that was reviewed; the server refuses if the request has moved on, is a draft, has conflicts, or targets a main branch. `then` is the next request to open (dev into main); the server opens it and links to it and never merges it.
 - Start it with `node control.mjs control.json` and leave it running if the reviewer will use Take control. `/restore` puts every checkout back on the branch it was on.
+- Several walkthroughs can share one machine. Only one holds it at a time, written in `~/.prtifact/holder.json`. Taking over from another page runs that page's `leaveNow` first (read from its control file, so do not move or delete a walkthrough's folder while it holds the machine), then this page's own steps. So write `leaveNow` to undo everything `enterNow` added, and expect local test data in the change's own tables to be gone after a switch away and back.
 
 ## 3. The case chart
 
