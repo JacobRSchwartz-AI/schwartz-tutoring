@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.4.0 (2026-12-01)
+The site's own look.
+- A page now looks like one more screen of the Schwartz Tutoring admin site (the Legacy dashboard): Open Sans everywhere, the site's colors, a white sidebar with the pencil logo and the list, the orange gradient band across the top with the name of the change and Run it locally, and each panel on a white card with the site's soft shadow, pulled up over the band. Primary buttons are orange, the rest are the site's white buttons. Light and dark themes both follow the site's palette.
+- No handwriting font anywhere. A reviewer took the old one for Comic Sans. The lettering on a board is Open Sans at its condensed width, which takes no more room than the handwriting did, so drawings made for the old look still fit.
+- The drawings keep their pens: the site's navy for the base, one pen color per entry, green for right, red for wrong. The pens are retuned to sit with the site's colors and stay readable in both themes; the third pen is teal (`data-pen="teal"`, and `brown` still works and draws in teal).
+- On a laptop of 1366 pixels the Before and Now drawings sit side by side.
+
 ## v3.3.0 (2026-11-30)
 Run it locally.
 - The top bar has one more button when a helper was set up for the change: Run it locally. One click puts the reader's own running stack on the change and opens the app, so a page hands over the explanation and the thing itself.
