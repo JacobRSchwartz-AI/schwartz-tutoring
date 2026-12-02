@@ -182,6 +182,15 @@ section.change.full .doing { font-size: 20px; margin-bottom: 4px; }
 .envdo div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: center; font-size: 15px; }
 a.envact { display: block; text-align: center; border: 1.5px solid var(--ink); border-radius: 2px; padding: 8px 12px; font-family: var(--mono); font-size: 13px; color: var(--ink); text-decoration: none; }
 a.envact:hover { background: var(--ink); color: var(--paper); }
+/* Run it locally: the one button on the right of the top bar, when a helper was set up for this change */
+header a.runit { margin-left: auto; flex: none; background: var(--ink); color: var(--paper); border: 1.5px solid var(--ink); border-radius: 2px; padding: 6px 13px; text-decoration: none; }
+header a.runit:hover { background: var(--paper); color: var(--ink); }
+header button.runhint { flex: 0 1 auto; min-width: 0; background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--mono); font-size: 12px; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; text-align: right; }
+header button.runhint:not([hidden]) { margin-left: auto; }
+header button.runhint:not([hidden]) + a.runit { margin-left: 0; }
+/* the same thing by hand, for a machine where the helper is not running */
+pre.steps { max-width: 86ch; margin: 18px 0 8px; padding: 12px 14px; border: 1.5px solid var(--ink); border-radius: 2px; font-family: var(--mono); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+button.copy { background: none; border: 1.5px solid var(--ink); border-radius: 2px; padding: 5px 12px; font-family: var(--mono); font-size: 12.5px; cursor: pointer; }
 #env table.chart { max-width: 86ch; }
 /* the overview: what the description says, short */
 #about dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0 0 14px; max-width: 92ch; font-size: 15.5px; }
@@ -359,6 +368,16 @@ a.envact:hover { background: var(--ink); color: var(--paper); }
   // Take control: links to the little server on the reviewer's own machine (scripts/control.mjs)
   var control = controlAt, key = header.getAttribute('data-key') || '';
   function takeUrl(sideName, to) { return control + '/take?side=' + sideName + (to ? '&to=' + encodeURIComponent(to) : '') + (key ? '&k=' + encodeURIComponent(key) : ''); }
+  // Run it locally: one click puts the reader's own stack on this change and opens the app. A page cannot
+  // tell whether the helper is running on this machine, so after the click it points to the steps by hand.
+  if (control) {
+    var runIt = el('a', 'runit', 'Run it locally ↗'); runIt.href = takeUrl('now', header.getAttribute('data-home') || ''); runIt.target = '_blank'; runIt.rel = 'noopener';
+    runIt.title = 'Puts your own running stack on this change (fetch, check out, install, migrate) and opens the app there';
+    var runHint = el('button', 'runhint', 'Did not connect? Steps are under Environments'); runHint.type = 'button'; runHint.hidden = true;
+    runHint.addEventListener('click', function () { runHint.hidden = true; stopPlay(); built.forEach(function (b, i) { if (b.name === 'env') { show(i); } }); });
+    runIt.addEventListener('click', function () { runHint.hidden = false; });
+    header.appendChild(runHint); header.appendChild(runIt);
+  }
 
   var current = 0, timer = null, built = [];
 
@@ -607,6 +626,15 @@ a.envact:hover { background: var(--ink); color: var(--paper); }
       });
       envSection.appendChild(list);
     }
+    // steps to do the same by hand (or to hand to an assistant), with a button that copies them
+    all('pre.steps', envSection).forEach(function (steps) {
+      var copy = el('button', 'copy', 'Copy these steps'); copy.type = 'button';
+      function select() { var range = document.createRange(); range.selectNodeContents(steps); var picked = getSelection(); picked.removeAllRanges(); picked.addRange(range); copy.textContent = 'Selected: press Ctrl+C'; }
+      copy.addEventListener('click', function () {
+        try { navigator.clipboard.writeText(steps.textContent).then(function () { copy.textContent = 'Copied'; }, select); } catch (error) { select(); }
+      });
+      steps.parentNode.insertBefore(copy, steps.nextSibling);
+    });
   }
 
   function show(index) {

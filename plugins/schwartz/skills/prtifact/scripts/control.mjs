@@ -6,8 +6,9 @@
 //
 // It assumes the reviewer already runs the apps the usual way, with file watchers (nodemon, next dev,
 // tsc --watch), on their usual ports. Switching a side is then only: undo the change's migrations if
-// leaving Now, check out the other commit in each checkout, run that side's commands (migrate), wait
-// until the apps answer again, and send the browser to the page.
+// leaving Now, fetch, check out the other commit in each checkout, install packages if the lock file
+// changed, run that side's commands (migrate), wait until the apps answer again, and send the browser to
+// the page. It does not start an app that is not running: it says which one it is waiting for.
 //
 // control.json:
 // {
@@ -20,12 +21,16 @@
 //     { "name": "API", "dir": "C:/code/api",
 //       "before": "origin/dev", "now": "origin/my-branch",       commits; checked out detached
 //       "generated": ["tsconfig.tsbuildinfo"],                    tracked files a dev server rewrites; reset before a switch
+//       "install": "npm install",                                 optional: run after a switch (or putting it back) that changed "lock"
+//       "lock": "package-lock.json",                              the file that says packages changed (this is the default)
 //       "leaveNow":    ["npx knex migrate:down 20260101_add_x.ts"],   run on Now's code before leaving it
 //       "enterBefore": ["npx knex migrate:latest"],                   run after checking out Before
 //       "enterNow":    ["npx knex migrate:latest"] }                  run after checking out Now
 //   ],
 //   "wait": ["http://localhost:3000/health", "http://localhost:3001/"],   must answer before the browser is sent on
 //   "allow": ["http://localhost:3001", "http://localhost:3002"],          the only places "to" may point
+//   "fetch": true,                           fetch each checkout's origin before a switch, so a branch this machine
+//                                            has never seen is there to check out (the default; false to skip)
 //   "merge": [                               optional: the merge requests, in the order they must go in (GitLab, via glab)
 //     { "name": "API", "dir": "C:/code/api", "mr": 323, "into": "dev", "sha": "<the commit this page reviewed>",
 //       "then": { "from": "dev", "to": "main", "title": "Tutor CRM API" } }   the next request to open, never merged here
@@ -40,8 +45,8 @@
 //
 // Rules it keeps: it never commits, pushes or stashes, and it discards nothing except the files a repo lists
 // as "generated". If a checkout has other changes that block the switch, git refuses and the page shows
-// git's message. Only local commits named in the file
-// are ever checked out. Run it only against a local copy of the database: leaveNow drops what Now added.
+// git's message. Only commits named in the file are
+// ever checked out (fetching brings them in; it changes no checkout). Run it only against a local copy of the database: leaveNow drops what Now added.
 // Merging: only a merge request that already exists and is open, only into the branch the file names, only
 // if its head is still the reviewed commit, and never into main, master or a production branch. The button
 // is on this server's own page (a POST), so a link alone cannot merge anything. After the last merge it
@@ -81,6 +86,7 @@ async function sideNow() {
   let before = 0, now = 0;
   for (const repo of repos) {
     const at = await head(repo);
+    if (!at) { continue; } // git could not answer: neither side
     if (at === await shaOf(repo, repo.now)) { now++; } else if (at === await shaOf(repo, repo.before)) { before++; }
   }
   return now === repos.length ? 'now' : before === repos.length ? 'before' : 'mixed';
@@ -106,7 +112,23 @@ async function runAll(repo, commands, say) {
 async function resetGenerated(repo) {
   for (const file of repo.generated || []) { await git(repo, `checkout -- "${file}"`); }
 }
+// packages: only when the lock file differs between where the checkout was and where it is now
+async function installIfChanged(repo, was, say) {
+  if (!repo.install || !was) { return; }
+  const r = await git(repo, `diff --quiet ${was} HEAD -- "${repo.lock || 'package-lock.json'}"`);
+  if (r.code === 1) { await runAll(repo, [repo.install], say); }
+}
+// bring in what the remote has, so "origin/some-branch" is there (and current) on a machine that never saw it
+async function fetchAll(say) {
+  if (config.fetch === false) { return; }
+  for (const repo of repos) {
+    say(`${repo.name}: fetch`);
+    const r = await git(repo, 'fetch --quiet origin');
+    if (r.code !== 0) { say(`${repo.name}: could not fetch, going on with what is here (${r.out.split('\n')[0].slice(0, 160)})`); }
+  }
+}
 async function switchTo(side, say) {
+  await fetchAll(say);
   const from = await sideNow();
   if (!Object.keys(state.original).length) {
     for (const repo of repos) { state.original[repo.name] = await branchOf(repo); }
@@ -121,8 +143,10 @@ async function switchTo(side, say) {
       const ref = side === 'now' ? repo.now : repo.before;
       say(`${repo.name}: check out ${ref}`);
       await resetGenerated(repo);
+      const was = await head(repo);
       const r = await git(repo, `switch --detach "${ref}"`);
       if (r.code !== 0) { throw new Error(`${repo.name}: git would not switch to ${ref}\n${r.out.slice(-1500)}`); }
+      await installIfChanged(repo, was, say);
     }
     for (const repo of repos) { await runAll(repo, side === 'now' ? repo.enterNow : repo.enterBefore, say); }
     state.side = side; save();
@@ -130,8 +154,12 @@ async function switchTo(side, say) {
   }
   for (const url of config.wait || []) {
     say(`Waiting for ${url}`);
-    let up = false;
-    for (const end = Date.now() + 120000; Date.now() < end && !up; ) { up = await answers(url); if (!up) { await sleep(1500); } }
+    let up = false, told = false;
+    for (const start = Date.now(), end = start + 120000; Date.now() < end && !up; ) {
+      up = await answers(url);
+      if (!up && !told && Date.now() - start > 12000) { told = true; say(`Still nothing at ${url}. If that app is not running, start it now the way you usually do; this goes on when it answers.`); }
+      if (!up) { await sleep(1500); }
+    }
     if (!up) { throw new Error(`${url} did not answer in 2 minutes. Is that app running?`); }
   }
 }
@@ -143,8 +171,10 @@ async function restore(say) {
     if (!to) { continue; }
     say(`${repo.name}: back to ${to}`);
     await resetGenerated(repo);
+    const was = await head(repo);
     const r = await git(repo, /^[0-9a-f]{40}$/.test(to) ? `switch --detach ${to}` : `switch "${to}"`);
     if (r.code !== 0) { throw new Error(`${repo.name}: git would not switch back to ${to}\n${r.out.slice(-1500)}`); }
+    await installIfChanged(repo, was, say);
     await runAll(repo, repo.afterRestore, say);
   }
   state.side = null; state.original = {}; save();

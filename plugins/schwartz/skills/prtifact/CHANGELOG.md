@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.3.0 (2026-11-30)
+Run it locally.
+- The top bar has one more button when a helper was set up for the change: Run it locally. One click puts the reader's own running stack on the change and opens the app, so a page hands over the explanation and the thing itself.
+- scripts/control.mjs now fetches each checkout before a switch (a branch this machine has never seen is there to check out), runs a repo's `install` command when its lock file changed (on a switch and on Put it back), and says which app it is waiting for and to start it, instead of waiting in silence. It still starts nothing by itself.
+- Environments can end with the same steps written out (`pre.steps`) and a Copy button, for a machine where the helper is not running. A published page cannot tell which case it is in, so after a click on Run it locally a line beside it points there.
+
 ## v3.2.0 (2026-11-30)
 Full screen goes down the whole list.
 - In full screen the controls gain two buttons, named after the entry before and the entry after. They go there and stay in full screen, so a reviewer can read every entry without coming back to the list. The up and down keys do the same; left and right still step, Esc still comes back.
